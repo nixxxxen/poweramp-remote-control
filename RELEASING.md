@@ -3,18 +3,18 @@
 Releases are prepared locally and published manually. Signing configuration and keystores stay
 outside the repository. Never publish backup refs or use `git push --mirror`.
 
-## Current candidate: Server 0.11.0 / Phone 0.8.0
+## Published release: Server 0.11.0 / Phone 0.8.0
 
 - Phone `0.8.0` / code 17 contains the connection-policy and recovery update.
 - Server `0.11.0` / code 14 is unchanged. Reuse the exact previously published APK from
   `outputs/release-0.11.0_phone-0.7.0/`; do not rebuild or replace it under the same public version.
 - API remains `v1`; permanent application IDs and the release signer are retained.
 - Bundle: `outputs/release-0.11.0_phone-0.8.0/` (ignored by Git).
-- Suggested tag: `server-v0.11.0_phone-v0.8.0`, at the final Phone APK's embedded source commit.
+- Published tag: `server-v0.11.0_phone-v0.8.0`, at the final Phone APK's embedded source commit.
   The verified Phone embeds `9616976a16a8cdf1daf91f3515807b9c7fc6e8bc`; the reused Server embeds
   its original source commit `6bb22a8`.
-- Implementation device matrix: maintainer-confirmed on 2026-11-03. Exact signed-candidate
-  installation/smoke checks below remain separate.
+- Implementation device matrix: maintainer-confirmed on 2026-11-03. Publication confirmed on
+  2026-11-04 (Asia/Krasnoyarsk); public APK hashes match the verified local bundle.
 - Clean build, 607 JVM test executions, all scheduled lint tasks, signatures, versions, alignment,
   copied licenses, and bundle checksums passed on 2026-11-03. Exact results are in `STATUS.md`.
 
@@ -67,13 +67,13 @@ Generate checksums after the final build and run `shasum -a 256 -c SHA256SUMS.tx
 bundle. Keep signing material and local build/debug files out of it. Documentation-only follow-up
 commits may record build results and hashes without rebuilding validated APKs.
 
-## Device validation
+## Reusable device-validation checklist
 
 The full functional connection-policy matrix in `STATUS.md` passed on the maintainer's devices.
-Do not transfer that result to an APK built later without checking the exact signed candidate.
-Before publication:
+For a future release, do not transfer that result to an APK built later without checking its exact
+signed files. The following is a reusable checklist, not pending publication work for `0.8.0`:
 
-- [ ] Install the final signed Phone `0.8.0` over public Phone `0.7.0` without uninstalling.
+- [ ] Install the final signed Phone over the previous public version without uninstalling.
 - [ ] Confirm pairing, Bearer credential, language, Search history, and sorting preferences remain
   intact; verify a normal launch connects to the existing Server `0.11.0`.
 - [ ] Check all three transport modes and both manual switches, including LAN confirmation/cancel.
@@ -84,7 +84,11 @@ Before publication:
 Only the maintainer's confirmation of these exact files completes the gate. Fix failures before
 publication and record results in `STATUS.md`. Broader vendor coverage remains ongoing.
 
-## Merge and publication
+## Merge and publication procedure
+
+The maintainer completed merge/push, tag creation, and publication for Phone `0.8.0`. Its APKs
+are available on GitHub. Retain the following sequence as the release procedure, updating branch,
+version, and source-revision values for a future release:
 
 1. Commit release metadata/docs and the subsequent verification record on `codex/connection-policy`.
 2. Fast-forward local `main` from that branch, preserving the APK-source commit. If history diverged,

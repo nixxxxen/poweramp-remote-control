@@ -42,8 +42,9 @@ unencrypted; use trusted networks.
 ## Verification
 
 The complete connection-policy device matrix and Direct-preferred reconnect correction were
-confirmed by the maintainer on 2026-11-03. Exact build provenance and final signed-candidate
-validation are recorded separately in `STATUS.md` and `RELEASING.md`.
+confirmed by the maintainer on 2026-11-03. Publication was confirmed on 2026-11-04
+(Asia/Krasnoyarsk); public APK digests match the prepared signed bundle. Exact build provenance
+and the scope of device validation are recorded in `STATUS.md`.
 
 The combined clean debug/release pipeline passed 607 JVM test executions with zero failures;
 lint passed with zero errors. Both APKs verify with the permanent release certificate and pass

@@ -2,25 +2,26 @@
 
 ## Release state
 
-- Published baseline: Server `0.11.0` / code 14 and Phone `0.7.0` / code 16.
-- Next candidate: Phone `0.8.0` / code 17 with the unchanged public Server `0.11.0` APK.
+- Current published versions: Server `0.11.0` / code 14 and Phone `0.8.0` / code 17.
 - Local API: backward-compatible `v1`.
-- Published baseline application-source revision: `6bb22a8`
+- Unchanged Server application-source revision: `6bb22a8`
   (`6bb22a87c77a7563e4855b460c1507b00def1ecc`).
 - Phone `0.8.0` APK-source revision: `9616976`
   (`9616976a16a8cdf1daf91f3515807b9c7fc6e8bc`).
 
-The release is already published. Its signed in-place matrix passed over Server `0.10.2` / Phone
-`0.6.0`, preserving Server identity/token and Phone pairing, credentials, language, and application
-data. The published tag and APKs identify the application-source revision above; subsequent
-connection-policy work below is not part of those binaries.
+The maintainer confirmed Phone `0.8.0` publication on 2026-11-04. GitHub Release
+[`server-v0.11.0_phone-v0.8.0`](https://github.com/nixxxxen/poweramp-remote-control/releases/tag/server-v0.11.0_phone-v0.8.0)
+was published at 2026-11-03 17:20:48 UTC (2026-11-04 in Asia/Krasnoyarsk). Its two public APK
+SHA-256 digests match the verified local bundle below. Phone includes the connection-policy work;
+Server is the exact previously published `0.11.0` binary. Earlier Library/Queue signed validation
+is retained separately as historical evidence.
 
 ## Connection policy and recovery — completed implementation
 
 Implementation was committed as `ee6795a` (`feat(phone): add transport preferences and resilient
 reconnect`) on `codex/connection-policy`, based on `main` at `d4f8733`. The maintainer confirmed the
-complete manual matrix on 2026-11-03. Release preparation advances only Phone to `0.8.0` / code 17;
-Server source and build configuration are identical to the published release.
+complete manual matrix on 2026-11-03. The published update advances only Phone to `0.8.0` / code 17;
+Server source and build configuration are identical to the previous release.
 
 Confirmed source-level causes and fixes:
 
@@ -132,7 +133,7 @@ no quantitative physical timing results were supplied.
 - [x] Queue-add interrupted after delivery: one factual result, no automatic second append; playback,
   MediaSession, Library/Search/Queue, pairing, and Web UI regressions.
 
-### Phone 0.8.0 release candidate — built and verified 2026-11-03
+### Phone 0.8.0 release artifacts — built and verified 2026-11-03
 
 The clean combined pipeline documented in `RELEASING.md` passed from application-source commit
 `9616976a16a8cdf1daf91f3515807b9c7fc6e8bc` in 30 seconds (153 tasks, 152 executed):
@@ -160,10 +161,10 @@ The clean combined pipeline documented in `RELEASING.md` passed from application
   `THIRD_PARTY_NOTICES.md`, and `Apache-2.0.txt`. Checksum verification and all copy comparisons pass.
 - No new screenshots were made; README explicitly identifies the retained Phone `0.7.0` screenshots.
 
-The exact signed Phone APK still needs the short in-place check in `RELEASING.md` before
-publication. The complete implementation device matrix above is confirmed; signed-candidate
-installation has not yet been confirmed. Documentation-only verification commits do not change
-the Phone APK-source revision or require another build.
+The release is now published with these exact APKs. The complete implementation device matrix is
+maintainer-confirmed; a separate itemized report for the final signed installation/smoke checklist
+was not supplied, so no additional device results are inferred from publication. Documentation-only
+follow-ups do not change the Phone APK-source revision or require another build.
 
 ## Implemented product
 
@@ -175,8 +176,7 @@ the Phone APK-source revision or require another build.
   connections, reconnect, playback state, Library/Search/Queue requests, and one Media3 session.
 - Initial pairing uses an address-free QR with stable Server identity and a short-lived one-time
   secret. Manual persistent Bearer-token pairing remains available for devices without a camera.
-- Phone `0.8.0` makes transport preference configurable and adds bounded, authenticated recovery;
-  the public Phone `0.7.0` baseline retains its original LAN-first selection.
+- Phone `0.8.0` makes transport preference configurable and adds bounded, authenticated recovery.
 - Pairing identity is never an IP address. Activities do not own or restart either connection
   runtime.
 
@@ -312,13 +312,11 @@ Confirmed areas include:
 
 - Local HTTP/WebSocket traffic is authenticated but not encrypted. Use only trusted networks and do
   not expose port `8765` to the internet.
-- Pairing persistence currently stores one Server; full multi-player selection is future work.
-- Final signed Phone `0.8.0` in-place validation remains pending; the implementation's full device
-  matrix is confirmed.
+- Pairing persistence stores one Server; multiple-player/client management is deferred until needed.
 - Wi-Fi Direct behavior still varies by Android/OEM permissions, Location Mode, approval, and
   group-owner selection.
-- Queue removal, Clear, Reorder, and Play Next are unavailable; Scoped Search and Lyrics are
-  deferred.
+- Queue removal, Clear, Reorder, and Play Next are unavailable pending a separate public-API
+  investigation. Lyrics is a near-term goal requiring source/access research; Scoped Search is deferred.
 - `bitRate` units and non-Queue `positionInList` index base remain Poweramp-defined uncertainties;
   API `v1` preserves their raw values.
 - Library edit visibility is snapshot-based: Reload begins a fresh snapshot. A successful local
@@ -326,15 +324,25 @@ Confirmed areas include:
 - Broader Android vendor/Poweramp version coverage remains useful but is not a blocker for the
   validated release.
 
-## Release handoff
+## Publication completed and next work
 
-Server `0.11.0` / Phone `0.7.0` are published; their source tag and binaries remain unchanged.
-The verified bundle is prepared at `outputs/release-0.11.0_phone-0.8.0/`. Local integration uses a
-fast-forward from `codex/connection-policy` to `main`; nothing is pushed or published by this task.
-After the exact signed Phone passes the in-place check, the maintainer can push `main` and create
-`server-v0.11.0_phone-v0.8.0` at `9616976a16a8cdf1daf91f3515807b9c7fc6e8bc`, then publish the six
-bundle files with the description from `RELEASE_NOTES.md`. The reused Server keeps its original
-source revision `6bb22a8`; a new Server build is unnecessary.
+The maintainer pushed `main`, created `server-v0.11.0_phone-v0.8.0` at `9616976`, and published
+the six bundle assets. The local bundle remains `outputs/release-0.11.0_phone-0.8.0/`; Server keeps
+source revision `6bb22a8`. No release-preparation work remains active for this version.
+
+Priorities agreed on 2026-11-04:
+
+- Near-term Phone UI: navigate directly to a track's exact Album/Artist; replace the Player tab
+  with upward expansion from the mini-player, preserving the originating browsing state.
+- Near-term lyrics: investigate a feasible source/access path, then agree on implementation scope.
+- Advanced Queue control remains essential and requires its own supported-API audit.
+- Repeat controls are retained at lower priority; a Poweramp-owned sleep timer is optional and
+  low priority for the primary walking/pocket-player use case.
+- Multiple players, Server-side client management, and speculative diagnostics expansion are
+  deferred. Scoped Search remains for later; transport encryption is useful but not urgent.
+
+The UI/lyrics implementation order is not fixed. The new UI, repeat, timer, and lyrics work is
+planned only; Phone `0.8.0` behavior has not changed. Other suggestions require discussion.
 
 Future implementation order is maintained in [`ROADMAP.md`](ROADMAP.md); durable architecture and
 protocol contracts are maintained in [`PROJECT.md`](PROJECT.md).

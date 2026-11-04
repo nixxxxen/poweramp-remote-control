@@ -5,8 +5,11 @@
 Poweramp Remote provides a reliable native Android Server for any compatible Android player device
 with Poweramp, a retained same-origin Web UI, and a native Android Phone Client.
 
+The primary use case is control during walks: a wired-headphone player stays in a pocket while
+the Phone is at hand. Prioritize convenient remote actions for this one-Phone/one-player setup.
+
 - Server: `0.11.0` (`versionCode 14`)
-- Phone Client: `0.8.0` (`versionCode 17`, release candidate)
+- Phone Client: `0.8.0` (`versionCode 17`)
 - API: `v1` (unchanged)
 
 The two application versions are deliberately independent. Both old application IDs shipped
@@ -262,7 +265,7 @@ uses the unchanged reconnect/WebSocket path.
 
 ### Transport policy and confirmed connections
 
-Server `0.11.0` and Phone `0.7.0` are the published baseline. Phone `0.8.0` adds the following modes
+Server `0.11.0` and Phone `0.8.0` are the current published versions. Phone `0.8.0` adds these modes
 with the same Server APK and API `v1`:
 
 | Policy | Behavior |
@@ -1071,8 +1074,8 @@ multi-artist relations, lists beyond 1000 rows, all sorting modes, duplicate Que
 play targets, single/batch Queue additions, and zero-based Queue position. The signed Server
 `0.11.0` / Phone `0.7.0` in-place release matrix is maintainer-confirmed. Broader OEM and Poweramp
 version coverage remains valuable. The maintainer also confirmed the complete connection-policy
-device matrix and the Direct-preferred Server stop/restart correction on 2026-11-03. Final signed
-Phone `0.8.0` in-place installation remains a separate release-candidate check.
+device matrix and the Direct-preferred Server stop/restart correction on 2026-11-03. Phone `0.8.0`
+publication is confirmed on 2026-11-04; its public APK hash matches the prepared signed artifact.
 
 Live Library or Queue edits do not mutate an existing paging snapshot: Reload starts a fresh view.
 A successful Phone Queue addition is the narrow exception that invalidates only Queue and starts a
@@ -1083,4 +1086,8 @@ Exact automation, artifacts, device coverage, and remaining product limitations 
 
 ## Roadmap
 
-Future work is maintained in [`ROADMAP.md`](ROADMAP.md).
+Future work is maintained in [`ROADMAP.md`](ROADMAP.md). Agreed near-term presentation changes
+include exact Album/Artist navigation from a track and upward mini-to-full player expansion,
+replacing the separate Player tab. These are future scope; the current `0.8.0` architecture and
+four-tab behavior documented above remain unchanged. Lyrics source research is also near-term;
+repeat controls and a Poweramp-owned sleep timer have lower priority.

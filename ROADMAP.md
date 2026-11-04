@@ -1,8 +1,7 @@
 # Poweramp Remote Roadmap
 
-Server and Phone Client have independent version numbers. The published baseline is Server
-`0.11.0` / code 14 and Phone `0.7.0` / code 16. The next release candidate is Phone `0.8.0` /
-code 17 with the same Server. Local API `v1` remains backward-compatible.
+Server and Phone Client have independent version numbers. The current published versions are
+Server `0.11.0` / code 14 and Phone `0.8.0` / code 17. Local API `v1` remains backward-compatible.
 
 Completed verification is recorded in [`STATUS.md`](STATUS.md). Durable architecture and protocol
 rules live in [`PROJECT.md`](PROJECT.md).
@@ -84,8 +83,9 @@ The release is published and passed the complete signed in-place device matrix.
 
 ## Server 0.11.0 / Phone 0.8.0 — connection policy and recovery
 
-Implementation and the complete manual connection-policy matrix are maintainer-confirmed on
-2026-11-03. Final signed Phone in-place validation remains the release gate.
+Published on 2026-11-04 (Asia/Krasnoyarsk), with the exact previously published Server APK.
+Implementation and the complete manual connection-policy matrix were maintainer-confirmed on
+2026-11-03. Release APK hashes match the prepared and verified bundle.
 
 - **Allow Wi-Fi Direct connections**: off means `LAN_ONLY`; on permits Direct fallback;
 - **Prefer Wi-Fi Direct**: on means `DIRECT_PREFERRED`; off with Direct allowed means
@@ -125,44 +125,95 @@ remain recoverable and user-visible.
 - [x] Developer mode and 100-event connection-log viewer.
 - [x] Complete manual connection-policy and regression matrix confirmed by the maintainer.
 - [x] Clean debug baseline and signed Phone release build verified on 2026-11-03; bundle prepared.
-- [ ] Install and smoke-test the exact final release-signed Phone `0.8.0` over public `0.7.0`.
-- [ ] Publish Phone `0.8.0` with the unchanged Server `0.11.0` APK.
+- [x] Publish Phone `0.8.0` with the unchanged Server `0.11.0` APK.
 
-## Planned after Phone 0.8.0
+## Next priorities
 
-### Multi-player foundation and pairing hardening
+The primary use case is one Phone controlling one player during walks: the player stays in a pocket
+with wired headphones while the Phone is readily at hand. Prioritize actions that avoid taking out
+the player. Work is driven by actual needs; no release dates or next version numbers are assigned.
+The UI changes and lyrics below are near-term goals; their exact implementation order is not fixed.
+New suggestions become planned scope only after agreement.
 
-- evolve one-slot pairing storage into an explicit collection keyed by stable Server identity;
-- add deterministic active-device selection without persisting LAN/P2P addresses;
-- consider Server-side paired-client visibility and credential revocation;
-- improve reconnect diagnostics and broader Android/OEM coverage without adding another service or
-  Poweramp integration path.
+### Current-track navigation and expanding player — agreed Phone UI changes
+
+- Open the current track's Album or Artist directly from the player; offer the same actions in
+  track menus in Library/Search/Queue where the target is supported. Resolve exact provider
+  identities, including multiple artists, rather than guessing from display names or search text.
+- Replace the dedicated bottom-navigation Player tab with a player that expands upward from the
+  mini-player when tapped. This is a continuous mini-to-full presentation transition, not a
+  horizontal tab change. Library, Search, and Settings remain browsing destinations.
+- Closing or pressing Back collapses the full player toward the mini-player and returns to the
+  originating view with its scroll/query/navigation state intact. An optional drag gesture can be
+  discussed during UI design; tap-to-open is the agreed requirement.
+- Keep play/pause directly usable on the mini-player. Preserve full-player controls, artwork/theme,
+  Queue and Player devices access, safe insets, accessibility, and reduced-animation behavior.
+- Before implementation, define the app's launch/empty/disconnected presentation and access to
+  Player devices when there is no playback snapshot and the current mini-player would be hidden.
+  No second player, playback state owner, MediaSession, or connection service is introduced.
+
+These are planned changes, not behavior already present in Phone `0.8.0`.
+
+### Lyrics — near-term feature
+
+Lyrics remain a definite near-term product goal requiring source/access research before implementation.
+
+Start with a small feasibility study of supported text sources and file permissions. The public
+Poweramp lyrics-plugin API documented in `PowerampAPI.java` supplies lyrics to Poweramp; it must
+not be mistaken for a verified way to read existing lyrics back. Check local sidecar `.lrc` and
+embedded metadata access before choosing a source, and do not assume provider file-path access.
+
+Prefer a local-first path without a mandatory cloud dependency. Plan readable text and synchronized
+LRC presentation around exact track identity and the existing playback-position model. First agree
+on a feasible source and a small implementation scope; no lyrics integration is implemented yet.
+
+### Additional Queue control — essential, separate API investigation
+
+Remove, Clear, Reorder, and Play Next are definite high-priority goals, retained regardless of
+external demand. They are not the immediate implementation task: re-audit the current public
+Poweramp API and verified device behavior first. The earlier audit confirmed Add to Queue but no
+supported external contract for these other mutations. Record the result for each operation
+separately. Do not implement guessed database writes, hidden intents, MediaSession queue mutations,
+or UI automation as a substitute for a supported contract.
+
+### Repeat controls — lower priority
+
+Add remote repeat-mode selection and confirmed state, including repeat track/category and the
+documented single-track-then-pause mode where supported. The maintainer does not normally use
+repeat, so this is useful completeness work rather than a prerequisite for the near-term UI or
+lyrics features. Recheck the public `REPEAT`/`RepeatMode` contract and device behavior when scoped.
+
+### Sleep timer — optional, low priority
+
+Retain a remote sleep timer as a later completeness feature. It is not central to the walking use
+case: the player is usually within reach at bedtime. Prefer the public Poweramp `SLEEP_TIMER`
+operation, including its finish-current-track option, rather than a timer owned by the Phone;
+verify settings/state reporting and restart/disconnect semantics before implementation.
+
+### Interface and everyday interaction — ongoing
+
+Improve navigation, readability, touch targets, accessibility, and routine actions as concrete
+friction or maintainer ideas emerge. Fix observed defects and regressions; new diagnostics or
+large compatibility projects are not prerequisites for useful product work. Preserve the stable
+single-service architecture and existing playback/Library/Search/Queue behavior.
 
 ## Deferred or on demand
 
 ### Scoped Search
 
-Global Search covers the primary use case, so search inside a selected Artist, Album, Folder,
-Playlist, or All tracks view is deferred until requested. A future implementation must search the
-whole scope before paging, define direct-folder versus recursive behavior, preserve stale-result
-gates, and never restore the crashing `/search?flt` route.
+Retained for later, with no immediate implementation planned. Global Search covers the current
+primary use case. A future scope-specific search must cover the whole Artist/Album/Folder/Playlist
+before paging, define direct-folder versus recursive behavior, and preserve stale-result gates.
+Never restore the crashing `/search?flt` route.
 
-### Additional Queue mutations
+### Transport encryption — useful, not urgent
 
-Remove, Clear, Reorder, and Play Next remain unavailable. The audited public Poweramp API documents
-Add to Queue but no supported external contract for those operations. Do not use internal database
-access, hidden intents, MediaSession queue mutations, or UI automation. Revisit only if Poweramp
-publishes a suitable API or a separately approved public-contract investigation succeeds.
+Investigate application-layer encryption later, retaining API `v1` and embedded Web UI behavior.
+The current authenticated local HTTP/WebSocket trust model remains documented in `PROJECT.md`.
 
-### Lyrics
+### Multiple players and Server-side client management — demand-driven
 
-Poweramp exposes lyrics availability but not lyrics text through the audited public API. A future
-implementation may consider sidecar `.lrc` first and embedded metadata second, then expose parsed
-timestamped lines for a synchronized Phone view. It must not introduce an uncontrolled cloud
-dependency.
-
-### Transport security and general refinement
-
-Investigate application-layer encryption without breaking trusted-local API `v1` or the embedded
-Web UI. Continue improving accessibility, battery behavior, long-running stability, diagnostics,
-and compatibility across Android vendors and Poweramp versions.
+Saved multi-player collections, active-player selection, Server-side paired-client lists, and
+per-client revocation are not on the near-term plan. Revisit when the maintainer has a concrete
+multi-device need or a user request justifies them. Dedicated expansion of diagnostics and
+Android/OEM coverage is likewise driven by observed issues rather than a scheduled feature phase.

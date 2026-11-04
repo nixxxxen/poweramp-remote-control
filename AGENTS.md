@@ -8,7 +8,7 @@ Android player device with Poweramp, plus a separate native Phone Client.
 Current application versions are independent:
 
 - Server: `0.11.0` (`versionCode 14`);
-- Phone Client: `0.8.0` (`versionCode 17`, release candidate);
+- Phone Client: `0.8.0` (`versionCode 17`);
 - local API: `v1` (unchanged).
 
 The legacy Android application IDs under `dev.r4remote` are intentionally retained only for
@@ -25,7 +25,7 @@ Before any non-trivial change:
 2. Read `STATUS.md`.
 3. Read `ROADMAP.md` when changing planned scope.
 4. Inspect the existing implementation before adding a new integration path.
-5. Preserve all functionality confirmed working in Phone Client `0.7.0`.
+5. Preserve all functionality confirmed working in Phone Client `0.8.0`.
 6. Prefer documented/public Poweramp and Android APIs.
 7. Do not assume an API field, unit, index base, event, command, permission, or network behavior
    unless verified by documentation, source/API definitions, tests, or device behavior.
@@ -197,13 +197,19 @@ The following functionality is implemented and working:
 - square rounded artwork at every available player-screen size;
 - English-only Server Activity, foreground notification/channel, and embedded Web UI.
 
-### Intentionally not implemented
+### Future capabilities
 
 - Queue removal, clear, reorder, and Play Next mutations;
 - Lyrics;
 - full multi-player persistence/selection.
 
-These remain out of scope unless explicitly requested.
+Near-term goals are lyrics-source research and agreed Phone UI changes: exact Album/Artist
+navigation and mini-player expansion replacing the Player tab. Their implementation order is not
+fixed. Additional Queue mutations remain essential but require a separate supported-API audit.
+Repeat controls and a Poweramp-owned sleep timer have lower priority for the walking/pocket-player
+use case. Multiple players and Server-side client management are deferred until needed; Scoped
+Search and encryption remain for later. See `ROADMAP.md`; do not implement planned integrations
+without a corresponding task or describe them as current `0.8.0` behavior.
 
 ## Known unresolved details
 
