@@ -17,6 +17,7 @@ final class RemoteApiClient {
     static final String LIBRARY_PLAY_PATH = "/api/v1/library/play";
     static final String LIBRARY_PATH = "/api/v1/library";
     static final String QUEUE_ADD_PATH = "/api/v1/queue/add";
+    static final String LYRICS_PATH = "/api/v1/lyrics";
 
     private static final int CONNECT_TIMEOUT_MILLISECONDS = 5_000;
     private static final int READ_TIMEOUT_MILLISECONDS = 10_000;
@@ -69,6 +70,19 @@ final class RemoteApiClient {
         } catch (IllegalArgumentException exception) {
             throw new IOException("Invalid API state", exception);
         }
+    }
+
+    RemoteLyrics getLyrics(DiscoveredServer server, String token, long realId,
+                           LyricsReadRequest cancellation) throws IOException {
+        if (realId <= 0) throw new IllegalArgumentException("Invalid lyrics track");
+        Response response = request(server, token, "GET", LYRICS_PATH + "?trackRealId=" + realId,
+                null, 1024 * 1024, cancellation);
+        if (response.statusCode == HttpURLConnection.HTTP_NOT_FOUND) {
+            return RemoteLyrics.status(realId, "server_unsupported");
+        }
+        if (response.statusCode != HttpURLConnection.HTTP_OK) throw new HttpStatusException(response.statusCode);
+        try { return RemoteLyrics.parse(new String(response.body, StandardCharsets.UTF_8), realId); }
+        catch (IllegalArgumentException exception) { throw new IOException("Invalid lyrics response"); }
     }
 
     void sendControl(DiscoveredServer server, String token, String commandJson)
@@ -233,6 +247,12 @@ final class RemoteApiClient {
             byte[] requestBody,
             int maxResponseBytes
     ) throws IOException {
+        return request(server, token, method, path, requestBody, maxResponseBytes, null);
+    }
+
+    private static Response request(DiscoveredServer server, String token, String method, String path,
+                                    byte[] requestBody, int maxResponseBytes,
+                                    LyricsReadRequest cancellation) throws IOException {
         if (token != null && !PairingCredentials.isValidToken(token)) {
             throw new IOException("Invalid Bearer token");
         }
@@ -240,6 +260,10 @@ final class RemoteApiClient {
                 ? server.httpUrl(path).openConnection()
                 : server.network.openConnection(server.httpUrl(path)));
         try {
+            if (cancellation != null) {
+                cancellation.attach(connection);
+                if (cancellation.isCancelled()) throw new IOException("Cancelled");
+            }
             connection.setConnectTimeout(CONNECT_TIMEOUT_MILLISECONDS);
             connection.setReadTimeout(READ_TIMEOUT_MILLISECONDS);
             connection.setInstanceFollowRedirects(false);
@@ -269,6 +293,7 @@ final class RemoteApiClient {
             return new Response(statusCode, connection.getContentType(), responseBody);
         } finally {
             connection.disconnect();
+            if (cancellation != null) cancellation.finished();
         }
     }
 

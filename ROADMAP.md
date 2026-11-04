@@ -156,16 +156,36 @@ These are planned changes, not behavior already present in Phone `0.8.0`.
 
 ### Lyrics — near-term feature
 
-Lyrics remain a definite near-term product goal requiring source/access research before implementation.
+The unreleased prototype on `codex/lyrics-prototype` now reads real SD-card LRC/FLAC `LYRICS`
+inside **Server**, tied to the current `trackRealId`, after the maintainer approved a read-only SAF
+music-folder grant. The Poweramp lyrics-plugin API supplies text to Poweramp; it is not a local-text
+readback API. [STATUS.md](STATUS.md#local-lyrics-prototype--unreleased-2026-11-04) records the evidence
+and remaining device matrix. Published versions are unchanged. The maintainer confirmed basic
+Phone operation; broader track coverage and the full manual matrix remain open.
 
-Start with a small feasibility study of supported text sources and file permissions. The public
-Poweramp lyrics-plugin API documented in `PowerampAPI.java` supplies lyrics to Poweramp; it must
-not be mistaken for a verified way to read existing lyrics back. Check local sidecar `.lrc` and
-embedded metadata access before choosing a source, and do not assume provider file-path access.
+- [x] Inspect public definitions, existing Server ownership, installed permissions, and limited
+  real-file samples; distinguish shell access from app access.
+- [x] Agree on and implement the Server-side read-only SAF music-folder grant, without all-files
+  or new media permissions. Confirm grant retention across a matching debug update.
+- [x] Confirm exact current-track audio/LRC access and embedded FLAC extraction inside Server.
+- [x] Implement the bounded sidecar-first/embedded-fallback worker/cache and additive Bearer-only
+  current-track route; keep paths private, cancel stale reads, do not send text with snapshots.
+- [x] Implement the artwork-area toggle, real timestamp highlighting, manual-scroll suspension,
+  explicit follow action and stale-response rejection using the shared playback-position model.
+- [ ] Complete the remaining storage-error and actual Phone matrix (timing, seek, recreation,
+  screen-off, reconnect, artwork and unchanged controls).
+- [ ] Expand embedded formats and text encodings using a documented support matrix, parser/license
+  review and actual fixtures. ID3 USLT/SYLT, MP4 and Ogg are researched, not yet implemented.
+- [ ] Replace prototype typography with large, muted artwork-derived active lines and smoothly
+  receding smaller surrounding lines; remove the artwork square and technical source captions
+  in text mode while preserving artwork mode and player controls.
+- [ ] Prefetch the confirmed current track independently of the visible screen. Retain ready text
+  in the existing Phone service across screen-off/rebind and seek through timestamped-row taps.
 
-Prefer a local-first path without a mandatory cloud dependency. Plan readable text and synchronized
-LRC presentation around exact track identity and the existing playback-position model. First agree
-on a feasible source and a small implementation scope; no lyrics integration is implemented yet.
+The Java-only prototype supports strict UTF-8 LRC/plain text and FLAC `LYRICS`, not every format or
+arbitrary document provider. No mandatory cloud source, audio/tag writes, extra runtime, new
+dependency or unrelated Player/mini-player redesign is included. Format/access decisions and
+primary sources are in [PROJECT.md](PROJECT.md#local-lyrics-prototype--unreleased-2026-11-04).
 
 ### Additional Queue control — essential, separate API investigation
 

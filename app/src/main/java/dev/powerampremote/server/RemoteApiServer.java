@@ -67,6 +67,7 @@ final class RemoteApiServer implements AutoCloseable {
     static final String CATEGORIZED_SEARCH_PATH = SEARCH_PATH + "/grouped";
     static final String QUEUE_PATH = "/api/v1/queue";
     static final String QUEUE_ADD_PATH = QUEUE_PATH + "/add";
+    static final String LYRICS_PATH = "/api/v1/lyrics";
 
     private static final String WEBSOCKET_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
     private static final int HTTP_TIMEOUT_MILLISECONDS = 10_000;
@@ -102,6 +103,10 @@ final class RemoteApiServer implements AutoCloseable {
 
     interface LibraryArtworkLoader {
         RemoteArtworkCache.Payload load(long trackId);
+    }
+
+    interface LyricsLoader {
+        LyricsResult load(long realId, LibraryCancellation cancellation);
     }
 
     interface Listener {
@@ -220,6 +225,7 @@ final class RemoteApiServer implements AutoCloseable {
     private final LibraryPlaySubmitter libraryPlaySubmitter;
     private final LibraryArtworkLoader libraryArtworkLoader;
     private final QueueAddSubmitter queueAddSubmitter;
+    private volatile LyricsLoader lyricsLoader;
     private final Set<Socket> connections = ConcurrentHashMap.newKeySet();
     private final Set<WebSocketConnection> webSockets = ConcurrentHashMap.newKeySet();
     private final Set<LibraryCancellation> libraryRequests = ConcurrentHashMap.newKeySet();
@@ -350,6 +356,8 @@ final class RemoteApiServer implements AutoCloseable {
         }
         daemonThread(() -> runServer(generation), "remote-api-listener").start();
     }
+
+    void setLyricsLoader(LyricsLoader loader) { lyricsLoader = loader; }
 
     void stop() {
         synchronized (lifecycleLock) {
@@ -510,7 +518,7 @@ final class RemoteApiServer implements AutoCloseable {
 
             // The Web UI intentionally remains unchanged. Its cookie can access only the
             // pre-existing routes; all additive library/search/queue routes require Bearer.
-            if (isLibraryRoute(request.path)
+            if ((isLibraryRoute(request.path) || LYRICS_PATH.equals(request.path))
                     && authorization.type != AuthorizationType.BEARER) {
                 writeUnauthorized(output);
                 return;
@@ -554,6 +562,33 @@ final class RemoteApiServer implements AutoCloseable {
             return;
         }
 
+        if (LYRICS_PATH.equals(request.path)) {
+            if (!"GET".equals(request.method)) {
+                writeMethodNotAllowed(output, "GET");
+                return;
+            }
+            final long realId;
+            try { realId = LyricsApiQuery.parse(request.rawQuery); }
+            catch (IllegalArgumentException exception) {
+                writeJsonError(output, 400, "Bad Request", "invalid_lyrics_request");
+                return;
+            }
+            if (lyricsLoader == null) {
+                writeJsonError(output, 404, "Not Found", "lyrics_unavailable");
+                return;
+            }
+            LibraryCancellation cancellation = beginLibraryRequest();
+            try {
+                LyricsResult result = lyricsLoader.load(realId, cancellation);
+                writeJson(output, 200, "OK", result.toJson());
+            } catch (RuntimeException exception) {
+                LOGGER.warning("Lyrics request failed: " + exception.getClass().getSimpleName());
+                writeJsonError(output, 503, "Service Unavailable", "lyrics_unavailable");
+            } finally {
+                endLibraryRequest(cancellation);
+            }
+            return;
+        }
         if (isLibraryRoute(request.path)) {
             try {
                 routeLibrary(request, output);

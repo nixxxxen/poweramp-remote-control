@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<!-- Legacy Server presentation intentionally stays English; lyrics has its own EN/RU file. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="app_name">Poweramp Remote Server</string>
     <string name="screen_title">Now playing</string>
     <string name="api_caption">Poweramp Intent API</string>

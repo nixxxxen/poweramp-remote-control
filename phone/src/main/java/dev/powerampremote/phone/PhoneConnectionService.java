@@ -203,6 +203,14 @@ public final class PhoneConnectionService extends MediaSessionService
             return controller == null ? -1 : controller.libraryConnectionGeneration();
         }
 
+        LyricsReadRequest requestLyrics(long realId, RemoteClientController.LyricsCallback callback) {
+            if (controller == null) {
+                callback.onResult(-1, RemoteLyrics.status(realId, "disconnected"));
+                return new LyricsReadRequest();
+            }
+            return controller.requestLyrics(realId, callback);
+        }
+
         long queueContentGeneration() {
             return controller == null ? 0L : controller.queueContentGeneration();
         }

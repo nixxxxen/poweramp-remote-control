@@ -1,0 +1,23 @@
+<resources>
+    <string name="lyrics_folder_hint">Для локальных текстов нужен доступ на чтение музыкальной папки.</string>
+    <string name="lyrics_choose_folder">Выбрать музыкальную папку для текстов</string>
+    <string name="lyrics_forget_folders">Забыть доступ к папкам текстов</string>
+    <string name="lyrics_check_current">Проверить текст текущего трека</string>
+    <string name="lyrics_folder_count">Папок с доступом: %1$d. Аудио и LRC доступны только для чтения.</string>
+    <string name="lyrics_picker_unavailable">Не удалось сохранить доступ. Выберите папку ещё раз.</string>
+    <string name="lyrics_local_folder_only">Выберите локальную музыкальную папку во внутренней памяти или на SD-карте.</string>
+    <string name="lyrics_checking">Чтение текста текущего трека…</string>
+    <string name="lyrics_check_ready">Текст прочитан: %1$s · строк: %2$d · %3$s</string>
+    <string name="lyrics_synced">синхронный</string>
+    <string name="lyrics_plain">обычный текст</string>
+    <string name="lyrics_source_lrc">Локальный LRC</string>
+    <string name="lyrics_source_flac">Встроенный FLAC</string>
+    <string name="lyrics_no_track">Нет текущего трека для чтения.</string>
+    <string name="lyrics_not_found">Локальный текст не найден.</string>
+    <string name="lyrics_access_required">Выберите музыкальную папку или разрешите доступ к библиотеке в Poweramp.</string>
+    <string name="lyrics_unsupported">Прототип поддерживает LRC и встроенные тексты FLAC в локальном хранилище.</string>
+    <string name="lyrics_too_large">Размер текста или папки превышает лимит чтения прототипа.</string>
+    <string name="lyrics_read_error">Не удалось прочитать текст. Повторите попытку.</string>
+    <string name="lyrics_stale">Текущий трек изменился. Проверьте ещё раз.</string>
+    <string name="lyrics_provider_unavailable">Музыкальное хранилище или Poweramp недоступны.</string>
+</resources>

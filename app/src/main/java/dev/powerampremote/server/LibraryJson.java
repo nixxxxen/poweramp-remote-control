@@ -69,6 +69,11 @@ final class LibraryJson {
             queue.put("reorder", false);
             queue.put("playNext", false);
             root.put("queueCapabilities", queue);
+            JSONObject lyrics = new JSONObject();
+            lyrics.put("readCurrent", true);
+            lyrics.put("route", RemoteApiServer.LYRICS_PATH);
+            lyrics.put("sources", new JSONArray().put("sidecar_lrc").put("embedded_flac"));
+            root.put("lyrics", lyrics);
             return root.toString();
         } catch (JSONException impossible) {
             throw new IllegalStateException("Unable to serialize library capabilities", impossible);

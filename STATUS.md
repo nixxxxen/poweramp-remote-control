@@ -4,7 +4,7 @@
 
 - Current published versions: Server `0.11.0` / code 14 and Phone `0.8.0` / code 17.
 - Local API: backward-compatible `v1`.
-- Unchanged Server application-source revision: `6bb22a8`
+- Published Server application-source revision: `6bb22a8`
   (`6bb22a87c77a7563e4855b460c1507b00def1ecc`).
 - Phone `0.8.0` APK-source revision: `9616976`
   (`9616976a16a8cdf1daf91f3515807b9c7fc6e8bc`).
@@ -15,6 +15,117 @@ was published at 2026-11-03 17:20:48 UTC (2026-11-04 in Asia/Krasnoyarsk). Its t
 SHA-256 digests match the verified local bundle below. Phone includes the connection-policy work;
 Server is the exact previously published `0.11.0` binary. Earlier Library/Queue signed validation
 is retained separately as historical evidence.
+
+## Local lyrics prototype — unreleased (2026-11-04)
+
+Branch `codex/lyrics-prototype`, based on local `main` at `bf39bba`. The maintainer approved the
+extra Server-side read-only music-folder selection. Research and the prototype implementation
+are now recorded as a local checkpoint, without a version change, push, tag or publication. The release above
+remains the published baseline; these debug APKs are test candidates, not replacement releases.
+
+Implemented:
+
+- Same `RemotePlaybackService` and provider adapter resolve the current positive underlying
+  `trackRealId` to its exact public path. No display-name guesses or Queue entry IDs as audio IDs.
+- Server system folder picker retains read-only SAF grants for up to four local music trees;
+  Forget releases them independently of pairing. No new manifest storage/media permission,
+  all-files access, private Poweramp database, audio/tag/LRC writes, dependency or cloud service.
+- Sidecar-first UTF-8/BOM LRC/plain text, then FLAC Vorbis-comment `LYRICS`. A bounded single
+  worker/cache handles cancellation, current-track validation and resource closure. Limits: 5 s,
+  128 KiB text, 1000 rows/timestamp expansions, 2048 characters/row, 4 MiB FLAC metadata/128 blocks,
+  one exact adjacent directory of at most 4096 entries, 8 ready cache entries with 60 s TTL.
+- Additive Bearer-only `GET /api/v1/lyrics?trackRealId=…`, strict current-ID selector, source/kind/
+  nullable millisecond timestamps/status, no paths/URIs or text in playback snapshots. Old Server
+  404 is a friendly unsupported state. Web UI cookie access and arbitrary file selectors are denied.
+- Phone 48 dp artwork/text toggle in the existing artwork square, lazy text rows, timestamped-row
+  highlight, smooth follow, manual-scroll suspension and explicit Current line. Uses the existing
+  service-owned receipt-time playback anchor; no second clock or polling. View/reading state
+  survives recreation/rebind without storing text. Track/Server/connection/generation checks and
+  cancellation reject stale work. Loading/access/missing/unsupported/read-error/retry states and
+  new EN/RU resources are implemented; Player controls, artwork caches and navigation remain.
+
+Actual R4 evidence (Android 12/API 31, Poweramp `build-1031-bundle-play` / code `1031004`):
+
+- Public rows expose exact `folder_files._id`, filename/folder, optional `file_path`,
+  `has_lyrics_tag` and `lrc_files_id`. Paths on the removable SD use volume-relative representation.
+  `/files/15512` is metadata: `content read` does not yield audio bytes.
+- Installed a matching **debug** Server with the existing signing certificate via in-place update;
+  application data stayed in place. Selected the SD Music folder in the real Android SAF picker
+  and approved read access. The grant remained present across subsequent APK updates.
+- Selected real track `15512` (`Polaris - Aftertouch.flac`) with the public play command:
+  **Server process** reported `READY / embedded_flac / 49 rows / 4081 ms`. Earlier shell/header
+  inspection found a 1743-byte UTF-8 `LYRICS`, 53 raw lines and 49 timestamps. No text was logged.
+- Selected real track `12568` (`Spiritbox - Deep End.flac`): **Server process** reported
+  `READY / sidecar_lrc / 3 rows / 2869 ms`. The existing same-basename sidecar is 84 bytes, five
+  raw lines, two timestamps (`00:00.00`, `00:05.00`), info tags and an untimed row. It is a short
+  sample, **not** proof of complete/correct lyrics or playback synchronization for that song.
+- Found and fixed an actual Android 12 issue: a nonexistent child document can throw during SAF
+  tree validation before open. A bounded exact-parent lookup now distinguishes absence and allows
+  the real FLAC fallback; no exception-message parsing or library scan. Cold reads cost 2.9–4.1 s.
+- Final debug update retained the music grant and again read `12568` as local LRC (3 rows,
+  2933 ms). Actual negative cases: FLAC `15566` without text → `NOT_FOUND` (2482 ms); MP3 `55`
+  without sidecar → `UNSUPPORTED` (119 ms); Forget folder access → the access-required message,
+  not false absence (`ACCESS_REQUIRED`, 14 ms). Re-selected the same SD Music tree through SAF;
+  `12568` again returned `READY / sidecar_lrc / 3 rows / 2611 ms`. The grant is restored.
+  Changing the track during an active read cancelled the old read and showed the controlled
+  stale-track message instead of accepting its result.
+- No tags, audio, LRC or library settings were modified. Test playback was paused afterwards.
+  This is a lyrics-only audit, not a rerun of the historical build-1025 release matrix.
+
+Official Poweramp API `38a42f3` exposes path/identity/availability, not a confirmed local-text
+readback API. ID3 USLT/SYLT (including non-ms SYLT timestamps), MP4 `©lyr` and Ogg were researched
+but are **not implemented/device-verified**. The evaluated native TagLib wrapper was not added.
+Sources, LRC rules, API details and access restrictions are in
+[PROJECT.md](PROJECT.md#local-lyrics-prototype--unreleased-2026-11-04).
+
+Verification completed in one final combined wrapper run:
+
+```text
+clean :app:testDebugUnitTest :phone:testDebugUnitTest
+:app:lintDebug :phone:lintDebug :app:assembleDebug :phone:assembleDebug
+```
+
+- Server: 159 JVM tests / 31 classes; Phone: 236 tests / 51 classes; zero failures/errors/skips.
+  Includes metadata/control/Web UI, paging/Queue/Search/transport regressions and new strict lyrics
+  query, LRC/BOM/offset/duplicates/limits, original FLAC fixtures, cache TTL/LRU/access invalidation,
+  active cancellation/timeout closure, Bearer/cookie/selector HTTP tests, parsing/line selection,
+  shared-anchor pause/seek, stale identity and cancelled HTTP work; Phone resource parity passes.
+- Both debug lint tasks pass, zero errors. Two new English counter wording warnings were fixed,
+  followed only by `:app:lintDebug :app:assembleDebug` (no repeated clean/full suites). Remaining:
+  Server 2 dependency/tool-version warnings; Phone 27 existing layout/resource/tool warnings.
+- Both clean debug APKs build; manifests retain min SDK 26 / target 36, legacy IDs, service counts
+  and original permissions. Versions stay Server `0.11.0`/14, Phone `0.8.0`/17. APK v2 signatures
+  and alignment pass. A temporary local Gradle init script uses the configured existing signer for
+  **debug** updates; no tracked signing/build configuration or release task was changed.
+- Debug outputs: `app/build/outputs/apk/debug/app-debug.apk` and
+  `phone/build/outputs/apk/debug/phone-debug.apk`. Install both for the prototype route/UI.
+- Final APK SHA-256: Server `34bc4d1961e201f5f2dd9c9bbe385f9d25db864fc220b0f006dd14d35ced6407`;
+  Phone `60261ec718fcbcec24c7c410550a9594b26f206bef162730b92e1cfdb457a07f`.
+- `git diff --check` passes. No release build or publication was run.
+
+Maintainer follow-up (2026-11-04): basic end-to-end lyrics functionality works on Phone. Broader
+track/format coverage still needs testing; this is not confirmation of every case below. Reported
+follow-up work is broader format/encoding support, artwork-derived animated typography without
+the artwork square or source captions, current-track prefetch, service-owned ready-text retention
+across screen-off/rebind, and timestamp-row seeking. These are not implemented in this checkpoint.
+
+Remaining manual matrix — **not marked passed**:
+
+- [ ] Remaining storage checks: cancel/deny picker, external permission revocation, process restart,
+  outside-tree track, malformed/oversized input, removed SD and large-directory/time-limit errors.
+- [ ] Phone: artwork/text transition, typography and readable current row; timed/plain modes,
+  manual reading + Current line, Back/recreation/rebind, reduced motion and accessibility.
+- [ ] Phone playback: pause/resume, forward/back seek, external change (including Queue duplicates),
+  stale response after track/Server change, reconnect, background/screen-off and return.
+- [ ] Existing controls/seek/volume, artwork/theme/swipes, mini-player/navigation, Library/Search/
+  Queue, MediaSession and transport still work while entering/leaving lyrics.
+
+During the agent's device audit only R4 was connected; no saved Bearer token was read and no
+direct HTTP device test is claimed. The maintainer subsequently confirmed basic Phone operation
+with the prepared APKs, separately from that audit.
+Precise karaoke timing is not promised: API playback anchors remain second-granularity. Other
+document providers, streams/CUE, non-UTF-8 LRC, ID3/MP4/Ogg and broader Android/OEM coverage remain
+outside this prototype. No Phone manual matrix is marked complete.
 
 ## Connection policy and recovery — completed implementation
 
@@ -316,7 +427,9 @@ Confirmed areas include:
 - Wi-Fi Direct behavior still varies by Android/OEM permissions, Location Mode, approval, and
   group-owner selection.
 - Queue removal, Clear, Reorder, and Play Next are unavailable pending a separate public-API
-  investigation. Lyrics is a near-term goal requiring source/access research; Scoped Search is deferred.
+  investigation. The unreleased lyrics prototype supports local UTF-8 LRC/FLAC under an approved
+  read-only SAF tree; basic Phone operation is maintainer-confirmed, while the full device matrix
+  and other formats remain open. Scoped Search is deferred.
 - `bitRate` units and non-Queue `positionInList` index base remain Poweramp-defined uncertainties;
   API `v1` preserves their raw values.
 - Library edit visibility is snapshot-based: Reload begins a fresh snapshot. A successful local
@@ -334,15 +447,18 @@ Priorities agreed on 2026-11-04:
 
 - Near-term Phone UI: navigate directly to a track's exact Album/Artist; replace the Player tab
   with upward expansion from the mini-player, preserving the originating browsing state.
-- Near-term lyrics: investigate a feasible source/access path, then agree on implementation scope.
+- Near-term lyrics: expand the working local LRC/FLAC prototype with verified formats/encodings,
+  animated artwork-derived typography, current-track prefetch, service-owned text retention and
+  timestamp-row seeking; complete the remaining access/error and Phone device matrix.
 - Advanced Queue control remains essential and requires its own supported-API audit.
 - Repeat controls are retained at lower priority; a Poweramp-owned sleep timer is optional and
   low priority for the primary walking/pocket-player use case.
 - Multiple players, Server-side client management, and speculative diagnostics expansion are
   deferred. Scoped Search remains for later; transport encryption is useful but not urgent.
 
-The UI/lyrics implementation order is not fixed. The new UI, repeat, timer, and lyrics work is
-planned only; Phone `0.8.0` behavior has not changed. Other suggestions require discussion.
+The navigation redesign, repeat and timer remain planned only; published Phone `0.8.0` behavior
+has not changed. Lyrics is now an unreleased prototype with the validation boundary above.
+Other suggestions require discussion.
 
 Future implementation order is maintained in [`ROADMAP.md`](ROADMAP.md); durable architecture and
 protocol contracts are maintained in [`PROJECT.md`](PROJECT.md).

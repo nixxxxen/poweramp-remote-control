@@ -35,6 +35,9 @@ import java.util.concurrent.RejectedExecutionException;
 
 public final class MainActivity extends Activity implements RemotePlaybackService.Listener {
     private static final int RUNTIME_PERMISSIONS_REQUEST = 600;
+    private static final int LYRICS_FOLDER_REQUEST = 603;
+    private TextView lyricsAccessStatus;
+    private long lyricsProbeGeneration;
 
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService diagnosticsExecutor = Executors.newSingleThreadExecutor(
@@ -100,6 +103,7 @@ public final class MainActivity extends Activity implements RemotePlaybackServic
                 return;
             }
             remoteService = (RemotePlaybackService.LocalBinder) service;
+            renderLyricsAccess();
             webUiAccessToken = remoteService.webUiAccessToken();
             copyWebTokenButton.setEnabled(webUiAccessToken != null);
             remoteService.addListener(MainActivity.this);
@@ -201,6 +205,17 @@ public final class MainActivity extends Activity implements RemotePlaybackServic
         requestLibraryPermissionButton.setOnClickListener(
                 view -> requestPowerampLibraryPermission()
         );
+        lyricsAccessStatus = findViewById(R.id.lyrics_access_status);
+        findViewById(R.id.lyrics_folder_button).setOnClickListener(view -> {
+            try { startActivityForResult(LocalLyricsAccess.picker(), LYRICS_FOLDER_REQUEST); }
+            catch (RuntimeException exception) { lyricsAccessStatus.setText(R.string.lyrics_picker_unavailable); }
+        });
+        findViewById(R.id.lyrics_check_button).setOnClickListener(view -> checkCurrentLyrics());
+        findViewById(R.id.lyrics_forget_button).setOnClickListener(view -> {
+            if (remoteService != null) remoteService.forgetLyricsFolders();
+            lyricsProbeGeneration++;
+            renderLyricsAccess();
+        });
         renderLibraryAccess(new LibraryAccessState(LibraryAccessState.Status.UNKNOWN, 0L));
         renderRemoteServerStatus(
                 new RemoteApiServer.Status(
@@ -241,6 +256,7 @@ public final class MainActivity extends Activity implements RemotePlaybackServic
 
     @Override
     protected void onStop() {
+        lyricsProbeGeneration++;
         activityStarted = false;
         if (remoteService != null) {
             remoteService.removeListener(this);
@@ -259,6 +275,64 @@ public final class MainActivity extends Activity implements RemotePlaybackServic
     protected void onDestroy() {
         diagnosticsExecutor.shutdownNow();
         super.onDestroy();
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != LYRICS_FOLDER_REQUEST || resultCode != RESULT_OK || data == null) return;
+        if (data.getData() == null
+                || !LocalLyricsAccess.AUTHORITY.equals(data.getData().getAuthority())) {
+            lyricsAccessStatus.setText(R.string.lyrics_local_folder_only);
+            return;
+        }
+        try {
+            RemotePlaybackService.saveLyricsFolder(this, data.getData(), data.getFlags());
+        } catch (RuntimeException exception) {
+            lyricsAccessStatus.setText(R.string.lyrics_picker_unavailable);
+        }
+    }
+
+    @Override public void onLyricsAccessChanged() { renderLyricsAccess(); }
+
+    private void renderLyricsAccess() {
+        if (lyricsAccessStatus == null) return;
+        int count = remoteService == null ? 0 : remoteService.lyricsFolderCount();
+        lyricsAccessStatus.setText(getString(R.string.lyrics_folder_count, count));
+    }
+
+    private void checkCurrentLyrics() {
+        RemotePlaybackService.LocalBinder service = remoteService;
+        if (service == null) return;
+        long generation = ++lyricsProbeGeneration;
+        lyricsAccessStatus.setText(R.string.lyrics_checking);
+        try {
+            diagnosticsExecutor.execute(() -> {
+                LyricsResult result = service.readCurrentLyrics();
+                uiHandler.post(() -> {
+                    if (!activityStarted || generation != lyricsProbeGeneration) return;
+                    lyricsAccessStatus.setText(result.status == LyricsResult.Status.READY
+                            ? getString(R.string.lyrics_check_ready, getString("sidecar_lrc".equals(result.source)
+                                    ? R.string.lyrics_source_lrc : R.string.lyrics_source_flac), result.lines.size(),
+                                    result.synchronizedText ? getString(R.string.lyrics_synced)
+                                            : getString(R.string.lyrics_plain))
+                            : getString(lyricsStatusResource(result.status)));
+                });
+            });
+        } catch (RejectedExecutionException ignored) { /* Activity stopped */ }
+    }
+
+    private static int lyricsStatusResource(LyricsResult.Status status) {
+        switch (status) {
+            case NO_TRACK: return R.string.lyrics_no_track;
+            case NOT_FOUND: return R.string.lyrics_not_found;
+            case ACCESS_REQUIRED: return R.string.lyrics_access_required;
+            case UNSUPPORTED: return R.string.lyrics_unsupported;
+            case TOO_LARGE: return R.string.lyrics_too_large;
+            case STALE_TRACK:
+            case CANCELLED: return R.string.lyrics_stale;
+            case PROVIDER_UNAVAILABLE: return R.string.lyrics_provider_unavailable;
+            default: return R.string.lyrics_read_error;
+        }
     }
 
     @Override

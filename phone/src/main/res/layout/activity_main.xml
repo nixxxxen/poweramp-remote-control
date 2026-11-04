@@ -101,6 +101,24 @@
             android:importantForAccessibility="no"
             android:scaleType="centerCrop"
             android:visibility="invisible" />
+        <dev.powerampremote.phone.LyricsPanel
+            android:id="@+id/lyrics_panel"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
+        <ImageButton
+            android:id="@+id/lyrics_toggle"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="top|end"
+            android:layout_margin="4dp"
+            android:background="@drawable/connection_indicator_background"
+            android:contentDescription="@string/lyrics_show"
+            android:foreground="?android:attr/selectableItemBackgroundBorderless"
+            android:padding="12dp"
+            android:src="@drawable/ic_lyrics"
+            android:tint="@color/text_primary" />
     </dev.powerampremote.phone.ArtworkTransitionFrameLayout>
 
     <TextView

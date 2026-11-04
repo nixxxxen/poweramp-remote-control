@@ -37,6 +37,7 @@ public final class RemotePlaybackService extends Service implements PowerampClie
             "dev.powerampremote.server.action.START_REMOTE_PLAYBACK_SERVICE";
     static final String ACTION_STOP =
             "dev.powerampremote.server.action.STOP_REMOTE_PLAYBACK_SERVICE";
+    private static final String ACTION_LYRICS_FOLDER = "dev.powerampremote.server.action.LYRICS_FOLDER";
 
     private static final String TAG = "RemotePlaybackService";
     private static final String NOTIFICATION_CHANNEL_ID = "remote_server";
@@ -54,6 +55,8 @@ public final class RemotePlaybackService extends Service implements PowerampClie
         void onRemoteServerStatusChanged(RemoteApiServer.Status status);
 
         void onLibraryAccessChanged(LibraryAccessState state);
+
+        default void onLyricsAccessChanged() { }
     }
 
     final class LocalBinder extends Binder {
@@ -91,6 +94,20 @@ public final class RemotePlaybackService extends Service implements PowerampClie
 
         Intent createLibraryPermissionIntent() {
             return powerampClient == null ? null : powerampClient.createDataPermissionIntent();
+        }
+
+        int lyricsFolderCount() { return lyricsAccess.folderCount(); }
+
+        void forgetLyricsFolders() {
+            lyricsAccess.forget();
+            lyricsRepository.accessChanged();
+            for (Listener listener : listeners) listener.onLyricsAccessChanged();
+        }
+
+        LyricsResult readCurrentLyrics() {
+            TrackInfo track = stateStore.snapshot().track;
+            return lyricsRepository.request(track == null ? 0 : track.realId,
+                    new LibraryCancellation());
         }
 
         boolean previous() {
@@ -141,6 +158,8 @@ public final class RemotePlaybackService extends Service implements PowerampClie
     private RemoteArtworkCache artworkCache;
     private PowerampClient powerampClient;
     private PowerampLibrarySource librarySource;
+    private LocalLyricsAccess lyricsAccess;
+    private LyricsRepository lyricsRepository;
     private RemoteApiServer remoteApiServer;
     private RemoteNsdPublisher nsdPublisher;
     private RemoteWifiDirectPublisher wifiDirectPublisher;
@@ -210,6 +229,12 @@ public final class RemotePlaybackService extends Service implements PowerampClie
         context.startForegroundService(intent);
     }
 
+    static void saveLyricsFolder(Context context, android.net.Uri tree, int flags) {
+        context.startForegroundService(new Intent(context, RemotePlaybackService.class)
+                .setAction(ACTION_LYRICS_FOLDER).setData(tree)
+                .putExtra("read_flags", flags & Intent.FLAG_GRANT_READ_URI_PERMISSION));
+    }
+
     static Intent bindingIntent(Context context) {
         return new Intent(context, RemotePlaybackService.class);
     }
@@ -243,8 +268,12 @@ public final class RemotePlaybackService extends Service implements PowerampClie
             playerDeviceName = null;
         }
         powerampClient = new PowerampClient(this, this);
+        PowerampLibraryProvider libraryProvider = new AndroidPowerampLibraryProvider(this);
+        lyricsAccess = new LocalLyricsAccess(this);
+        lyricsRepository = new LyricsRepository(new LocalLyricsReader(
+                libraryProvider, lyricsAccess));
         librarySource = new PowerampLibrarySource(
-                new AndroidPowerampLibraryProvider(this),
+                libraryProvider,
                 this::onLibraryAccessFromAnyThread,
                 SystemClock::elapsedRealtime
         );
@@ -280,6 +309,17 @@ public final class RemotePlaybackService extends Service implements PowerampClie
                     powerampClient::loadLibraryArtwork,
                     this::submitQueueAdd
             );
+            remoteApiServer.setLyricsLoader((id, cancellation) -> {
+                TrackInfo track = stateStore.snapshot().track;
+                if (!lifecycle.isRunning() || track == null) {
+                    return LyricsResult.status(id, LyricsResult.Status.NO_TRACK);
+                }
+                if (track.realId != id) return LyricsResult.status(id, LyricsResult.Status.STALE_TRACK);
+                LyricsResult result = lyricsRepository.request(id, cancellation);
+                TrackInfo latest = stateStore.snapshot().track;
+                return latest != null && latest.realId == id ? result
+                        : LyricsResult.status(id, LyricsResult.Status.STALE_TRACK);
+            });
         }
         if (serverId != null) {
             try {
@@ -317,6 +357,12 @@ public final class RemotePlaybackService extends Service implements PowerampClie
         try {
             promoteToForeground();
             startRuntime();
+            if (intent != null && ACTION_LYRICS_FOLDER.equals(intent.getAction())) {
+                if (lyricsAccess.remember(intent.getData(), intent.getIntExtra("read_flags", 0))) {
+                    lyricsRepository.accessChanged();
+                }
+                for (Listener listener : listeners) listener.onLyricsAccessChanged();
+            }
             return START_STICKY;
         } catch (RuntimeException exception) {
             Log.e(TAG, "Unable to start foreground remote service", exception);
@@ -350,6 +396,7 @@ public final class RemotePlaybackService extends Service implements PowerampClie
             remoteApiServer.close();
         }
         cancelLibraryProbe();
+        if (lyricsRepository != null) lyricsRepository.close();
         libraryExecutor.shutdownNow();
         if (librarySource != null) {
             librarySource.close();
@@ -385,6 +432,7 @@ public final class RemotePlaybackService extends Service implements PowerampClie
 
     private void stopRuntime() {
         lifecycle.stop();
+        if (lyricsRepository != null) lyricsRepository.trackChanged(0);
         cancelLibraryProbe();
         if (nsdPublisher != null) {
             nsdPublisher.stop();
@@ -493,6 +541,7 @@ public final class RemotePlaybackService extends Service implements PowerampClie
 
     @Override
     public void onAvailabilityChanged(boolean installed) {
+        if (!installed && lyricsRepository != null) lyricsRepository.trackChanged(0);
         stateStore.setPowerampAvailable(installed, SystemClock.elapsedRealtime());
         if (!installed) {
             currentArtwork = null;
@@ -505,6 +554,7 @@ public final class RemotePlaybackService extends Service implements PowerampClie
 
     @Override
     public void onTrackChanged(TrackInfo track) {
+        lyricsRepository.trackChanged(track.realId);
         stateStore.setTrack(track, SystemClock.elapsedRealtime());
         long nextArtworkId = track.albumArtId();
         if (nextArtworkId != currentArtworkId) {

@@ -56,6 +56,7 @@ final class PowerampLibraryContract {
     static final String COLUMN_PLAY_COUNT = "play_count";
     static final String COLUMN_TRACK_COUNT = "track_count";
     static final String COLUMN_ARTIST_IS_UNSPLIT = "artist_is_unsplit";
+    static final String COLUMN_LYRICS_FILE_PATH = "lyrics_file_path";
 
     private static final Pattern POSITIVE_ID = Pattern.compile("[1-9][0-9]{0,18}");
     private static final Pattern NON_NEGATIVE_ID = Pattern.compile("(?:0|[1-9][0-9]{0,18})");
@@ -157,6 +158,7 @@ final class PowerampLibraryContract {
     };
 
     enum RowKind {
+        LYRICS_TRACK,
         TRACK,
         SEARCH_TRACK,
         ARTIST,
@@ -234,6 +236,10 @@ final class PowerampLibraryContract {
 
         String[] projection() {
             switch (rowKind) {
+                case LYRICS_TRACK:
+                    return new String[]{"folder_files._id AS " + COLUMN_TRACK_ID,
+                            "COALESCE(folder_files.file_path,path||folder_files.name,folder_files.name) AS "
+                                    + COLUMN_LYRICS_FILE_PATH};
                 case SEARCH_TRACK:
                     return TRACK_PROJECTION.clone();
                 case ARTIST:
@@ -286,6 +292,11 @@ final class PowerampLibraryContract {
                     selection, selectionArgs, selectedSort
             );
         }
+    }
+
+    static Query lyricsTrack(long realId) {
+        return new Query("lyrics_track", "/files/" + positiveId(realId), null,
+                RowKind.LYRICS_TRACK, null, null, null);
     }
 
     static Query allTracks() {

@@ -1,0 +1,77 @@
+package dev.powerampremote.server;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/** Paths and document URIs deliberately never enter the remote lyrics contract. */
+final class LyricsResult {
+    static final int MAX_TEXT_BYTES = 128 * 1024;
+    static final int MAX_LINES = 1000;
+    static final int MAX_LINE_CHARACTERS = 2048;
+    static final long MAX_TIMESTAMP_MILLISECONDS = 24L * 60 * 60 * 1000;
+
+    enum Status {
+        READY, NO_TRACK, NOT_FOUND, ACCESS_REQUIRED, UNSUPPORTED, READ_ERROR,
+        TOO_LARGE, STALE_TRACK, PROVIDER_UNAVAILABLE, CANCELLED
+    }
+
+    static final class Line {
+        final Long timeMilliseconds;
+        final String text;
+
+        Line(Long timeMilliseconds, String text) {
+            this.timeMilliseconds = timeMilliseconds;
+            this.text = text;
+        }
+    }
+
+    final long trackRealId;
+    final Status status;
+    final String source;
+    final List<Line> lines;
+    final boolean synchronizedText;
+
+    LyricsResult(long id, Status status, String source, List<Line> lines) {
+        this.trackRealId = id;
+        this.status = status;
+        this.source = source;
+        this.lines = Collections.unmodifiableList(new ArrayList<>(lines));
+        boolean timed = false;
+        for (Line line : lines) timed |= line.timeMilliseconds != null;
+        synchronizedText = timed;
+    }
+
+    static LyricsResult status(long id, Status status) {
+        return new LyricsResult(id, status, null, Collections.emptyList());
+    }
+
+    String toJson() {
+        try {
+            JSONObject root = new JSONObject();
+            root.put("trackRealId", trackRealId > 0 ? trackRealId : JSONObject.NULL);
+            root.put("status", status.name().toLowerCase(java.util.Locale.ROOT));
+            root.put("source", source == null ? JSONObject.NULL : source);
+            root.put("kind", status != Status.READY ? JSONObject.NULL
+                    : synchronizedText ? "synced" : "plain");
+            // API v1 playback positions remain second-granularity anchors.
+            root.put("positionPrecisionMilliseconds", 1000);
+            JSONArray content = new JSONArray();
+            for (Line line : lines) {
+                JSONObject item = new JSONObject();
+                item.put("timeMilliseconds", line.timeMilliseconds == null
+                        ? JSONObject.NULL : line.timeMilliseconds);
+                item.put("text", line.text);
+                content.put(item);
+            }
+            root.put("lines", content);
+            return root.toString();
+        } catch (JSONException impossible) {
+            throw new IllegalStateException("Unable to serialize lyrics");
+        }
+    }
+}

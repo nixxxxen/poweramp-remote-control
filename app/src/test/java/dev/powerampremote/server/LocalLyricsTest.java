@@ -1,0 +1,120 @@
+package dev.powerampremote.server;
+
+import org.json.JSONObject;
+import org.junit.Test;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+import static org.junit.Assert.*;
+
+/** All fixture text below is original test text; no copyrighted lyric/audio fixture is included. */
+public class LocalLyricsTest {
+    @Test public void currentTrackQueryRejectsEveryOtherSelector() {
+        assertEquals(41, LyricsApiQuery.parse("trackRealId=41"));
+        for (String query : new String[]{"", "trackRealId=0", "trackRealId=-1",
+                "trackRealId=01", "trackRealId=1.0", "trackRealId=9223372036854775808",
+                "trackRealId=1&trackRealId=2", "trackRealId=1&uri=file:///test",
+                "path=/test", "trackRealId=%31"}) {
+            assertThrows(IllegalArgumentException.class, () -> LyricsApiQuery.parse(query));
+        }
+        assertThrows(IllegalArgumentException.class, () -> LyricsApiQuery.parse(null));
+    }
+
+    @Test public void multipleStampsFractionsOffsetBomAndStableDuplicateTimes() {
+        List<LyricsResult.Line> lines = LrcParser.parse("\uFEFF[ti:Fixture]\nIntro\n"
+                + "[00:05.5][00:02.25]First\n[00:02.250]Second\n[00:07.001]\n[offset:+250]");
+        assertEquals(4, lines.size());
+        assertNull(lines.get(0).timeMilliseconds);
+        assertEquals("Intro", lines.get(0).text);
+        assertEquals(Long.valueOf(2000), lines.get(1).timeMilliseconds);
+        assertEquals("First\nSecond", lines.get(1).text);
+        assertEquals(Long.valueOf(5250), lines.get(2).timeMilliseconds);
+        assertEquals(Long.valueOf(6751), lines.get(3).timeMilliseconds);
+        assertEquals("", lines.get(3).text);
+    }
+
+    @Test public void plainTextAndMalformedTimestampsNeverInventSync() {
+        List<LyricsResult.Line> lines = LrcParser.parse("\nFirst\n\nSecond\n[00:99]Malformed\n");
+        assertEquals(4, lines.size());
+        assertEquals("", lines.get(1).text);
+        for (LyricsResult.Line line : lines) assertNull(line.timeMilliseconds);
+        assertTrue(LrcParser.parse("[ar:Fixture]\n[ti:Test]\n").isEmpty());
+    }
+
+    @Test public void negativeOffsetDelaysAndPositiveOffsetClampsAtZero() {
+        assertEquals(Long.valueOf(1500), LrcParser.parse("[offset:-500]\n[00:01]A")
+                .get(0).timeMilliseconds);
+        assertEquals(Long.valueOf(0), LrcParser.parse("[00:01]A\n[offset:2000]")
+                .get(0).timeMilliseconds);
+    }
+
+    @Test public void rejectsInvalidEncodingAndOversizedExpansion() {
+        assertThrows(IllegalArgumentException.class, () -> LrcParser.parse(new byte[]{(byte) 0xff}));
+        assertThrows(LrcParser.TooLargeException.class,
+                () -> LrcParser.parse("x".repeat(LyricsResult.MAX_LINE_CHARACTERS + 1)));
+        String stamps = "[00:01]".repeat(1001);
+        assertThrows(LrcParser.TooLargeException.class, () -> LrcParser.parse(stamps));
+    }
+
+    @Test public void exactPathBoundariesUnicodeAndOccurrenceRevalidation() {
+        LyricsPath path = LyricsPath.parse("04EF-1111/Music/Sān-Z/Test.flac");
+        assertNotNull(path);
+        assertTrue(path.coveredBy("04EF-1111:Music"));
+        assertFalse(path.coveredBy("04EF-1111:Music/Sān"));
+        assertFalse(path.coveredBy("primary:Music"));
+        assertEquals("04EF-1111:Music/Sān-Z/Test.flac", path.documentId("04EF-1111:Music"));
+        assertEquals("Music/Sān-Z/Test.lrc", path.sidecarRelative());
+        assertNull(LyricsPath.parse("04EF-1111/Music/../Private/test.flac"));
+        assertNull(LyricsPath.parse("@provider/opaque/track"));
+        assertNull(LyricsPath.parse("https://example.com/test.flac"));
+        PowerampLibraryContract.Query query = PowerampLibraryContract.lyricsTrack(41);
+        assertEquals("content://com.maxmpz.audioplayer.data/files/41?lim=1", query.providerUri(1));
+        assertTrue(query.projection()[1].contains("COALESCE(folder_files.file_path,path||folder_files.name"));
+    }
+
+    @Test public void flacMetadataFixtureSupportsRealTagAndRejectsWrongFormat() throws Exception {
+        String fixtureText = "[00:01.25]Original fixture line\n[00:03]Another fixture line";
+        byte[] fixture = flac("LYRICS=" + fixtureText);
+        assertEquals(fixtureText, FlacLyricsReader.read(new ByteArrayInputStream(fixture)));
+        assertNull(FlacLyricsReader.read(new ByteArrayInputStream(flac("TITLE=Fixture"))));
+        assertThrows(FlacLyricsReader.UnsupportedFormatException.class,
+                () -> FlacLyricsReader.read(new ByteArrayInputStream("ID3!".getBytes(StandardCharsets.US_ASCII))));
+        assertThrows(IOException.class,
+                () -> FlacLyricsReader.read(new ByteArrayInputStream(new byte[]{'f','L','a','C',4,0,0,3,0,0,0})));
+    }
+
+    @Test public void contractContainsIdentityAndTextButNoFilesystemAccess() throws Exception {
+        LyricsResult result = new LyricsResult(41, LyricsResult.Status.READY, "sidecar_lrc",
+                LrcParser.parse("[00:01]Fixture"));
+        JSONObject json = new JSONObject(result.toJson());
+        assertEquals(41, json.getLong("trackRealId"));
+        assertEquals("synced", json.getString("kind"));
+        assertFalse(json.has("path"));
+        assertFalse(json.has("uri"));
+        assertEquals(1000, json.getJSONArray("lines").getJSONObject(0).getLong("timeMilliseconds"));
+    }
+
+    private static byte[] flac(String field) throws IOException {
+        // Minimal FLAC metadata-only fixture, not a playable audio file.
+        ByteArrayOutputStream comment = new ByteArrayOutputStream();
+        littleEndian(comment, 0);
+        littleEndian(comment, 1);
+        byte[] text = field.getBytes(StandardCharsets.UTF_8);
+        littleEndian(comment, text.length);
+        comment.write(text);
+        byte[] content = comment.toByteArray();
+        ByteArrayOutputStream file = new ByteArrayOutputStream();
+        file.write(new byte[]{'f','L','a','C', (byte) 0x84,
+                (byte)(content.length >> 16), (byte)(content.length >> 8), (byte)content.length});
+        file.write(content);
+        return file.toByteArray();
+    }
+
+    private static void littleEndian(ByteArrayOutputStream output, int value) {
+        for (int i = 0; i < 4; i++) output.write((value >> (8 * i)) & 255);
+    }
+}

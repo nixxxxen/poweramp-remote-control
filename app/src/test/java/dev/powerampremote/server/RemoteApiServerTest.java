@@ -463,6 +463,29 @@ public final class RemoteApiServerTest {
     }
 
     @Test
+    public void lyricsRouteIsBearerOnlyStrictAndNeverAFileReadEndpoint() throws Exception {
+        AtomicLong requested = new AtomicLong();
+        server.setLyricsLoader((id, cancellation) -> {
+            requested.set(id);
+            return new LyricsResult(id, LyricsResult.Status.READY, "sidecar_lrc",
+                    LrcParser.parse("[00:01]Original fixture line"));
+        });
+        assertStatus(http("GET", RemoteApiServer.LYRICS_PATH + "?trackRealId=2", null, null, null), 401);
+        String cookie = loginCookie();
+        assertStatus(http("GET", RemoteApiServer.LYRICS_PATH + "?trackRealId=2", null, null, null,
+                header("Cookie", cookie)), 401);
+        assertStatus(http("GET", RemoteApiServer.LYRICS_PATH + "?trackRealId=2&path=/private",
+                TOKEN, null, null), 400);
+        assertEquals(0, requested.get());
+        String response = http("GET", RemoteApiServer.LYRICS_PATH + "?trackRealId=2", TOKEN, null, null);
+        assertStatus(response, 200);
+        assertEquals(2, requested.get());
+        assertTrue(response.contains("\"source\":\"sidecar_lrc\""));
+        assertFalse(response.contains("\"uri\""));
+        assertStatus(http("POST", RemoteApiServer.LYRICS_PATH + "?trackRealId=2", TOKEN, null, null), 405);
+    }
+
+    @Test
     public void libraryProviderFailuresHaveControlledApiStates() throws Exception {
         libraryProvider.failure = PowerampLibraryProvider.Failure.PERMISSION_REQUIRED;
         String denied = http(

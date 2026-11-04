@@ -160,6 +160,46 @@ final class RemoteClientController implements NsdDiscoveryClient.Listener,
         void onCommandError(boolean authenticationError);
     }
 
+    interface LyricsCallback {
+        void onResult(int connectionGeneration, RemoteLyrics lyrics);
+    }
+
+    private LyricsReadRequest lyricsReadRequest;
+
+    LyricsReadRequest requestLyrics(long realId, LyricsCallback callback) {
+        if (lyricsReadRequest != null) lyricsReadRequest.cancel();
+        LyricsReadRequest request = new LyricsReadRequest();
+        lyricsReadRequest = request;
+        PairingCredentials currentCredentials = credentials;
+        DiscoveredServer currentEndpoint = endpoint;
+        int generation = connectionGeneration;
+        if (!active || !connected || currentCredentials == null || currentEndpoint == null) {
+            callback.onResult(generation, RemoteLyrics.status(realId, "disconnected"));
+            return request;
+        }
+        try {
+            request.queued(libraryExecutor.submit(() -> {
+                RemoteLyrics result;
+                try {
+                    result = apiClient.getLyrics(currentEndpoint, currentCredentials.token, realId, request);
+                } catch (RemoteApiClient.HttpStatusException exception) {
+                    result = RemoteLyrics.status(realId, exception.statusCode == 401 ? "auth_required" : "read_error");
+                } catch (IOException | RuntimeException exception) {
+                    result = RemoteLyrics.status(realId, "read_error");
+                }
+                RemoteLyrics delivered = result;
+                mainHandler.post(() -> {
+                    if (!request.isCancelled() && generation == connectionGeneration) {
+                        callback.onResult(generation, delivered);
+                    }
+                });
+            }));
+        } catch (RejectedExecutionException exception) {
+            callback.onResult(generation, RemoteLyrics.status(realId, "disconnected"));
+        }
+        return request;
+    }
+
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final PairingStore pairingStore;
     private final RemoteApiClient apiClient = new RemoteApiClient();
@@ -2368,6 +2408,7 @@ final class RemoteClientController implements NsdDiscoveryClient.Listener,
     }
 
     private void disconnectConfirmedSocket() {
+        if (lyricsReadRequest != null) lyricsReadRequest.cancel();
         connectionGeneration++;
         connected = false;
         RemoteWebSocket current = webSocket;

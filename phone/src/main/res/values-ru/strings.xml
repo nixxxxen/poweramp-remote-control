@@ -1,5 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="lyrics_show">Показать текст</string>
+    <string name="lyrics_region_description">Текст текущего трека</string>
+    <string name="lyrics_mode_text">Открыт текст</string>
+    <string name="lyrics_mode_artwork">Открыта обложка</string>
+    <string name="lyrics_show_artwork">Показать обложку</string>
+    <string name="lyrics_loading">Загрузка текста…</string>
+    <string name="lyrics_not_found">Локальный текст не найден.</string>
+    <string name="lyrics_no_track">Выберите трек, чтобы посмотреть текст.</string>
+    <string name="lyrics_access_required">На плеере откройте Poweramp Remote Server и выберите музыкальную папку для текстов.</string>
+    <string name="lyrics_unsupported">Этот прототип читает LRC и встроенные тексты FLAC. Данный источник пока не поддерживается.</string>
+    <string name="lyrics_server_unsupported">Эта версия Server не поддерживает тексты.</string>
+    <string name="lyrics_disconnected">Подключитесь к плееру для загрузки текста.</string>
+    <string name="lyrics_read_error">Не удалось прочитать текст. Можно повторить попытку.</string>
+    <string name="lyrics_too_large">Размер текста или папки превышает лимит чтения прототипа.</string>
+    <string name="lyrics_provider_unavailable">Музыкальное хранилище или Poweramp временно недоступны.</string>
+    <string name="lyrics_current_line">Текущая строка</string>
+    <string name="lyrics_follow_description">Продолжить следование за текущей строкой текста</string>
+    <string name="lyrics_source_lrc">Локальный LRC</string>
+    <string name="lyrics_source_flac">Встроенный FLAC</string>
+    <string name="lyrics_synced_caption">%1$s · Синхронный · точность ≈1 с</string>
+    <string name="lyrics_plain_caption">%1$s · Обычный текст</string>
     <string name="connection_settings_title">Подключение</string>
     <string name="connection_allow_direct">Разрешать соединения по Wi-Fi Direct</string>
     <string name="connection_prefer_direct">Предпочитать Wi-Fi Direct</string>

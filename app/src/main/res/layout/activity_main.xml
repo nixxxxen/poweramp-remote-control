@@ -362,6 +362,39 @@
                 android:visibility="gone" />
 
             <TextView
+                android:id="@+id/lyrics_access_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/lyrics_folder_hint"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/lyrics_folder_button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/lyrics_choose_folder"
+                android:textAllCaps="false" />
+
+            <Button
+                android:id="@+id/lyrics_check_button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/lyrics_check_current"
+                android:textAllCaps="false" />
+
+            <Button
+                android:id="@+id/lyrics_forget_button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/lyrics_forget_folders"
+                android:textAllCaps="false" />
+
+            <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"

@@ -33,6 +33,7 @@ public final class MainActivity extends LocaleAwareActivity
     private static final String STATE_THEME_CURRENT = "theme_current";
     private static final String STATE_THEME_TARGET = "theme_target";
     private static final String STATE_THEME_MOTION = "theme_motion";
+    private static final String STATE_LYRICS_VISIBLE = "lyrics_visible";
     private static final long ARTWORK_FALLBACK_DELAY_MILLISECONDS = 1_500L;
     private static final long NAVIGATION_CONFIRMATION_TIMEOUT_MILLISECONDS = 2_200L;
     private static final long PLAY_PAUSE_CONFIRMATION_TIMEOUT_MILLISECONDS = 1_200L;
@@ -61,6 +62,16 @@ public final class MainActivity extends LocaleAwareActivity
 
     private ArtworkThemeBackgroundView artworkThemeBackground;
     private ArtworkTransitionFrameLayout artworkTransition;
+    private LyricsPanel lyricsPanel;
+    private ImageButton lyricsToggle;
+    private boolean lyricsVisible;
+    private boolean lyricsRequested;
+    private int lyricsConnectionGeneration = -1;
+    private final LyricsRequestGate lyricsRequestGate = new LyricsRequestGate();
+    private LyricsReadRequest lyricsReadRequest;
+    private PlaybackUiSnapshot lyricsPlaybackSnapshot;
+    private Bundle lyricsReadingRestore;
+    private String lyricsIdentity;
     private TextView trackTitle;
     private TextView trackArtist;
     private TextView trackAlbum;
@@ -160,6 +171,7 @@ public final class MainActivity extends LocaleAwareActivity
             abortArtworkNavigation();
             controller = null;
             status = RemoteClientController.Status.ERROR;
+            updateLyrics();
             renderConnectionIndicator(status);
             renderControls();
         }
@@ -169,6 +181,7 @@ public final class MainActivity extends LocaleAwareActivity
             rollbackPendingPlayPause(false);
             controller = null;
             status = RemoteClientController.Status.ERROR;
+            updateLyrics();
             renderConnectionIndicator(status);
             showError(R.string.connection_service_error);
         }
@@ -194,6 +207,8 @@ public final class MainActivity extends LocaleAwareActivity
         openedDevicesForMissingPairing = savedInstanceState != null
                 && savedInstanceState.getBoolean(STATE_OPENED_DEVICES, false);
         setContentView(R.layout.activity_main);
+        lyricsVisible = savedInstanceState != null && savedInstanceState.getBoolean(STATE_LYRICS_VISIBLE);
+        lyricsReadingRestore = savedInstanceState == null ? null : savedInstanceState.getBundle("lyrics_reading");
         SafeDrawingInsets.apply(findViewById(R.id.main_shell));
         metadataFormatter = RemoteMetadataFormatter.from(this);
         metadataChipDrawableFactory = new MetadataChipDrawableFactory(this);
@@ -201,6 +216,7 @@ public final class MainActivity extends LocaleAwareActivity
         renderConnectionIndicator(status);
         restoreArtworkTheme(savedInstanceState);
         configureControls();
+        presentLyrics(false);
         BottomNavigation.bind(
                 this,
                 BottomNavigation.Tab.PLAYER,
@@ -244,6 +260,11 @@ public final class MainActivity extends LocaleAwareActivity
 
     @Override
     protected void onStop() {
+        Bundle reading = lyricsPanel.readingState(lyricsIdentity);
+        if (reading != null) lyricsReadingRestore = reading;
+        cancelLyricsRead();
+        lyricsPlaybackSnapshot = null;
+        lyricsPanel.showStatus("loading");
         BottomNavigation.cancel(this);
         activityStarted = false;
         stopProgressTicker();
@@ -283,6 +304,9 @@ public final class MainActivity extends LocaleAwareActivity
 
     @Override
     protected void onSaveInstanceState(Bundle outState) {
+        outState.putBoolean(STATE_LYRICS_VISIBLE, lyricsVisible);
+        Bundle reading = lyricsPanel.readingState(lyricsIdentity);
+        outState.putBundle("lyrics_reading", reading != null ? reading : lyricsReadingRestore);
         outState.putBoolean(STATE_OPENED_DEVICES, openedDevicesForMissingPairing);
         outState.putIntArray(
                 STATE_THEME_CURRENT,
@@ -299,6 +323,8 @@ public final class MainActivity extends LocaleAwareActivity
     private void bindViews() {
         artworkThemeBackground = findViewById(R.id.artwork_theme_background);
         artworkTransition = findViewById(R.id.album_art_container);
+        lyricsPanel = findViewById(R.id.lyrics_panel);
+        lyricsToggle = findViewById(R.id.lyrics_toggle);
         artworkTransition.setClipToOutline(true);
         trackTitle = findViewById(R.id.track_title);
         trackArtist = findViewById(R.id.track_artist);
@@ -340,12 +366,96 @@ public final class MainActivity extends LocaleAwareActivity
         shuffleButton.setImageDrawable(shuffleGlyph);
     }
 
+    private void cancelLyricsRead() {
+        lyricsRequestGate.invalidate();
+        if (lyricsReadRequest != null) lyricsReadRequest.cancel();
+        lyricsReadRequest = null;
+        lyricsRequested = false;
+    }
+
+    private void presentLyrics(boolean animate) {
+        lyricsPanel.animate().cancel();
+        lyricsToggle.setImageResource(lyricsVisible ? R.drawable.ic_artwork : R.drawable.ic_lyrics);
+        lyricsToggle.setContentDescription(getString(lyricsVisible
+                ? R.string.lyrics_show_artwork : R.string.lyrics_show));
+        lyricsToggle.setSelected(lyricsVisible);
+        artworkTransition.setContentDescription(getString(lyricsVisible
+                ? R.string.lyrics_region_description : R.string.album_art_description));
+        if (Build.VERSION.SDK_INT >= 30) lyricsToggle.setStateDescription(getString(lyricsVisible
+                ? R.string.lyrics_mode_text : R.string.lyrics_mode_artwork));
+        if (lyricsVisible) {
+            lyricsPanel.setVisibility(View.VISIBLE);
+            if (animate && animationsEnabled()) {
+                lyricsPanel.setAlpha(0);
+                lyricsPanel.animate().alpha(1).setDuration(180);
+            } else lyricsPanel.setAlpha(1);
+            updateLyrics();
+        } else {
+            cancelLyricsRead();
+            if (animate && animationsEnabled()) {
+                lyricsPanel.animate().alpha(0).setDuration(180).withEndAction(() -> {
+                    if (!lyricsVisible) lyricsPanel.setVisibility(View.GONE);
+                });
+            } else lyricsPanel.setVisibility(View.GONE);
+        }
+    }
+
+    private void updateLyrics() {
+        if (lyricsPanel == null) return;
+        String server = controller == null ? null : controller.playerDeviceSnapshot().serverId;
+        long realId = state == null || !state.hasTrack || state.trackRealId == null ? 0 : state.trackRealId;
+        lyricsIdentity = server == null || realId <= 0 ? null : server + '\u0000' + state.trackIdentity();
+        int connection = controller == null ? -1 : controller.libraryConnectionGeneration();
+        if (lyricsRequestGate.select(server, state == null ? null : state.trackIdentity(), realId)
+                || connection != lyricsConnectionGeneration) {
+            lyricsConnectionGeneration = connection;
+            cancelLyricsRead();
+            lyricsPanel.showStatus("loading");
+        }
+        if (!lyricsVisible || !activityStarted) return;
+        if (!isConnectedStatus(status) || controller == null) {
+            cancelLyricsRead();
+            lyricsPanel.showStatus("disconnected");
+            return;
+        }
+        if (realId <= 0) { lyricsPanel.showStatus("no_track"); return; }
+        if (lyricsRequested) return;
+        lyricsRequested = true;
+        long request = lyricsRequestGate.begin();
+        lyricsPanel.showStatus("loading");
+        lyricsReadRequest = controller.requestLyrics(realId, (generation, result) -> {
+            if (!activityStarted || !lyricsVisible || controller == null
+                    || generation != controller.libraryConnectionGeneration()
+                    || !lyricsRequestGate.accepts(request, result.realId)) return;
+            lyricsReadRequest = null;
+            lyricsPanel.show(result);
+            lyricsPanel.restoreReading(lyricsReadingRestore, lyricsIdentity);
+            lyricsReadingRestore = null;
+            updateLyricsPosition();
+        });
+    }
+
+    private void updateLyricsPosition() {
+        if (lyricsVisible && activityStarted) lyricsPanel.position(lyricsPlaybackSnapshot == null
+                || state == null || state.positionSeconds == null ? -1
+                : lyricsPlaybackSnapshot.positionMillisecondsAt(SystemClock.elapsedRealtime()));
+    }
+
     private void configureControls() {
+        lyricsToggle.setOnClickListener(view -> {
+            haptic(view);
+            lyricsVisible = !lyricsVisible;
+            presentLyrics(true);
+        });
+        lyricsPanel.setRetryAction(() -> {
+            cancelLyricsRead();
+            updateLyrics();
+        });
         artworkTransition.setGestureListener(
                 new ArtworkTransitionFrameLayout.GestureListener() {
                     @Override
                     public boolean isNavigationAvailable() {
-                        return isTrackNavigationAvailable();
+                        return !lyricsVisible && isTrackNavigationAvailable();
                     }
 
                     @Override
@@ -520,6 +630,10 @@ public final class MainActivity extends LocaleAwareActivity
             progressSnapshotMustApplyImmediately = true;
         }
         status = newStatus;
+        if (!nowConnected && lyricsPlaybackSnapshot != null) {
+            lyricsPlaybackSnapshot = lyricsPlaybackSnapshot.frozenAt(SystemClock.elapsedRealtime());
+        }
+        updateLyrics();
         renderConnectionIndicator(newStatus);
         renderProgress();
         renderControls();
@@ -548,6 +662,8 @@ public final class MainActivity extends LocaleAwareActivity
                 && !Objects.equals(previousState.shuffle, newState.shuffle);
         trackIdentity = nextTrackIdentity;
         state = newState;
+        if (trackChanged || !newState.hasTrack) lyricsPlaybackSnapshot = null;
+        updateLyrics();
         reconcilePendingPlayPause(newState);
         if (isConnectedStatus(status)) updateArtworkThemeRequest(newState);
         ArtworkNavigationCoordinator.StateUpdate artworkUpdate =
@@ -589,6 +705,8 @@ public final class MainActivity extends LocaleAwareActivity
     @Override
     public void onPlaybackSnapshot(PlaybackUiSnapshot snapshot) {
         if (snapshot == null) return;
+        lyricsPlaybackSnapshot = snapshot;
+        updateLyricsPosition();
         long now = SystemClock.elapsedRealtime();
         playbackProgressCoordinator.onSnapshot(
                 snapshot,
@@ -1046,6 +1164,7 @@ public final class MainActivity extends LocaleAwareActivity
     }
 
     private void renderProgress() {
+        updateLyricsPosition();
         if (playbackProgressCoordinator.isDragging()) return;
         long now = SystemClock.elapsedRealtime();
         long positionMilliseconds = playbackProgressCoordinator.positionMillisecondsAt(now);

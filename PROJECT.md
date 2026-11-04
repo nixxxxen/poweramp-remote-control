@@ -1047,6 +1047,161 @@ rebound state, duplicate ratings, and removal do not pulse. Main settles all mot
 `onStop()`, and motion buttons settle on detach. Content/state descriptions and selected tint remain
 synchronized with confirmed state rather than animation completion.
 
+## Local lyrics prototype — unreleased (2026-11-04)
+
+Branch `codex/lyrics-prototype` starts from local `main` at `bf39bba`. The maintainer approved the
+additional read-only music-folder selection. Exact current-track sidecar and embedded extraction
+have now succeeded **inside Server** on R4, enabling the conditional Phone prototype. Versions
+remain Server `0.11.0` / code 14 and Phone `0.8.0` / code 17, API `v1`; this is not a published
+feature of those versions. No release artifacts, tags, pairing or transport contracts change.
+
+### Public source and exact identity
+
+The official Poweramp API was inspected at revision
+[`38a42f3`](https://github.com/maxmpz/powerampapi/tree/38a42f3275c577c973dc7991bd5bbd62ec6d68dd).
+[`PowerampAPI.Track`](https://github.com/maxmpz/powerampapi/blob/38a42f3275c577c973dc7991bd5bbd62ec6d68dd/poweramp_api_lib/src/main/java/com/maxmpz/poweramp/player/PowerampAPI.java)
+defines `REAL_ID`, `PATH` (String), and `LYRICS_STATE`; the last is availability, not text. Existing
+`PowerampClient`/`TrackInfo` retain `realId` but not `PATH`. `LocalLyricsReader` resolves the exact
+positive current underlying `realId` with the existing provider adapter and `/files/<realId>`,
+never a Queue/Playlist entry ID or a filename guessed from display metadata. The new internal
+`LYRICS_TRACK` projection uses the public full-path expression; paths never enter playback state.
+
+[`TableDefs`](https://github.com/maxmpz/powerampapi/blob/38a42f3275c577c973dc7991bd5bbd62ec6d68dd/poweramp_api_lib/src/main/java/com/maxmpz/poweramp/player/TableDefs.kt)
+defines `Files.NAME`, optional `FILE_PATH`, and `FULL_PATH` (requires a folders join), plus
+`HAS_LYRICS_TAG` and nullable `LRC_FILES_ID`. These are metadata, not Android URI grants.
+Paths can use Poweramp's internal volume/provider representation rather than an absolute filesystem
+path; do not blindly prepend a directory or reinterpret an opaque provider path.
+
+The public Lyrics actions supply text **to** Poweramp. No supported local-text readback operation
+was found in the audited API/example. `LrcFiles` describes file locations, not their text;
+`CachedLyrics` is documented as third-party plugin data, excluding local LRC and embedded lyrics.
+The presence of a table constant alone does not establish an exported read route.
+
+### Approved read-only access and actual evidence
+
+| Source | Implemented access | Required access | Verified and remaining limits |
+| --- | --- | --- | --- |
+| Same-basename `.lrc` | Resolve the exact audio parent within a selected local document tree; open its matching sibling | Persisted **read-only** SAF tree grant to Server | Current `realId=12568` read inside Server on removable SD: `sidecar_lrc`, 3 output rows, 2 real timestamps |
+| Embedded lyrics | Open that exact audio document read-only; parse bounded FLAC metadata | Same SAF grant | Current `realId=15512` read inside Server: `embedded_flac`, 49 timestamped output rows; plain tags are also parsed without invented timing |
+| Poweramp provider/plugin | Public identity/path/availability queries only | Existing Poweramp data permission for Server queries | One existing `/files/<id>` metadata URI failed an ADB `openFile` read; no verified audio/lyrics byte stream through this route |
+
+The existing Server Activity now offers a system `ACTION_OPEN_DOCUMENT_TREE` music-folder picker,
+a read diagnostic for the current track, and Forget folder access. The result is delivered as a
+private command to the same `RemotePlaybackService`, independently of Activity binding. Only
+returned read permission is retained with `takePersistableUriPermission`. Up to four selected
+trees are stored in separate private Server preferences; replacing the oldest or Forget releases
+its grant. Pairing is untouched. Both audio and `.lrc` are covered without all-files or media
+runtime permissions, file writes, root, a private database, or an online source.
+[Android's document-access contract](https://developer.android.com/training/data-storage/shared/documents-files)
+limits access to the selected tree. Android 11+ disallows certain roots, including SD roots deemed
+reliable by the OEM; choose a music subfolder. A revoked grant, moved document, removed/replaced SD,
+or track outside the selected tree requires an honest access/unavailable result, not "no lyrics".
+
+The prototype accepts only `com.android.externalstorage.documents` trees on a mounted local volume.
+Poweramp's exact volume-relative path, or an absolute path matched to public `StorageVolume`
+directories, maps to that provider's `volume:relative` document ID. Volume, segment and granted-root
+boundaries are checked; opaque provider paths, streams, and CUE timing are unsupported.
+[Android 12 ExternalStorageProvider source](https://android.googlesource.com/platform/frameworks/base/+/android-12.0.0_r1/packages/ExternalStorageProvider/src/com/android/externalstorage/ExternalStorageProvider.java)
+confirms this mapping. A missing child can fail SAF ancestry validation before open with a generic
+exception, so the reader enumerates **one exact parent directory**, at most 4096 entries, to locate
+the same-basename lowercase `.lrc`. It does not recurse or inspect other audio metadata. Exceeding
+this limit is `too_large`, not a false absence. Missing/empty sidecar falls through to embedded
+FLAC; permission, malformed-content and I/O errors remain distinct controlled failures.
+
+Media-only permission would be an alternative for embedded text, not a solution for both sources
+([media access](https://developer.android.com/training/data-storage/shared/media),
+[Android 13 audio permission](https://developer.android.com/about/versions/13/behavior-changes-13#granular-media-permissions)).
+
+### Formats and dependency assessment
+
+Supported prototype formats are strict UTF-8/BOM sidecar LRC/plain text and FLAC Vorbis-comment
+`LYRICS` (case-insensitive field name). The small Java reader reads metadata only, without decoding
+audio. Synchronization depends on timestamps in the content, not the tag name. Synthetic JVM
+fixtures contain original test text and minimal metadata; real-file evidence is recorded separately.
+The actual short LRC sample is not evidence of complete/correct lyrics for that song. ID3, Ogg,
+MP4 and other encodings are not advertised as supported.
+
+- [ID3v2](https://id3.org/id3v2.3.0): `USLT` contains text; `SYLT` contains timed segments with an
+  explicit timestamp format (milliseconds **or MPEG frames**). They cannot share an unconditional
+  millisecond interpretation. Neither has been read from a device fixture in this investigation.
+- [Vorbis comments](https://xiph.org/vorbis/doc/v-comment.html) are UTF-8 key/value fields;
+  [FLAC](https://www.rfc-editor.org/rfc/rfc9639.html#section-8.6) carries a Vorbis-comment block.
+  `LYRICS` was actually observed in FLAC. Ogg packet handling and other lyric-field conventions
+  remain untested; do not advertise general Ogg/FLAC-tag support from this one sample.
+- MP4/M4A uses the `©lyr` metadata item in
+  [TagLib's documented mapping](https://taglib.org/api/p_propertymapping.html). No MP4 fixture was
+  tested. Android's public
+  [`MediaMetadataRetriever`](https://developer.android.com/reference/android/media/MediaMetadataRetriever)
+  has no documented lyrics metadata key.
+- An evaluated option is
+  [Kyant0's Android TagLib wrapper](https://github.com/Kyant0/taglib/tree/957fd7c2794457a14c1484fa3e3b58382aca4202):
+  Apache-2.0 wrapper with native [TagLib](https://taglib.org/) under its LGPL/MPL licensing.
+  It exposes file-descriptor metadata reads, min SDK 23, four native ABIs, and at that revision
+  builds with compile SDK 37, NDK 29, and CMake 4.1.2. That is additional native packaging/toolchain
+  cost relative to this Java-only Server (SDK 36), not a zero-cost dependency. APK size, prebuilt
+  compatibility, cancellation bounds, and SYLT exposure are unmeasured. No dependency was added
+  or selected; reassess a pinned compatible artifact if more embedded formats are scoped.
+
+### Bounded reader and additive API
+
+`RemotePlaybackService` owns `LyricsRepository`, using the same provider adapter as Library and
+one dedicated bounded worker (one running job, one queued). Nothing reads/parses audio or LRC on
+the main looper. The total request budget is 5 seconds; cancellation closes provider rows, SAF
+cursor/signal and file streams, interrupts queued/active work, and invalidates stale generations.
+Track change, access change, API stop and service shutdown cancel work. Ready results only are held
+in an 8-entry LRU, 60-second TTL, in process memory; grants changing or shutdown clears the cache.
+No persistent copy of the text or library is created. External file edits/revocation are not watched;
+an already read result can remain cached until TTL. Reopening/retrying the view then reads again,
+while the Server's own Forget clears its cache immediately.
+
+Limits: 128 KiB UTF-8 input and expanded text, 1000 lines/timestamp expansions, 2048 characters per
+line, 24-hour maximum timestamp; FLAC metadata traversal is at most 4 MiB / 128 blocks. Cold SAF
+directory reads measured about 2.9–4.1 seconds on the tested SD. Other devices/large directories
+may exceed the budget and require explicit Retry; the prototype does not relax its bounds.
+
+Bearer-only `GET /api/v1/lyrics?trackRealId=<positive integer>` accepts exactly this selector and
+only the current underlying ID, rechecked before and after reading. Unknown/extra/duplicate/path
+selectors are rejected. Response fields: `trackRealId`, `status`, `source` (`sidecar_lrc` or
+`embedded_flac`), `kind` (`synced`/`plain`), `positionPrecisionMilliseconds=1000`, and `lines`
+of `{timeMilliseconds: number|null, text}`. Status distinguishes `no_track`, `not_found`,
+`access_required`, `unsupported`, `read_error`, `too_large`, `stale_track`, `provider_unavailable`
+and `cancelled`. No path or document URI is returned; Web UI cookies cannot use the route.
+Library capabilities add `lyrics.readCurrent`, route and sources. Old clients ignore the addition;
+Phone treats an old Server's 404 as unsupported. Text is never included in WebSocket snapshots.
+Logs contain only safe IDs, status/source/counts, elapsed duration and failure class, not content,
+paths, credentials or exception messages.
+
+### LRC and Phone presentation semantics
+
+LRC supports multiple leading timestamps, minute/second fractions of 1–3 digits, UTF-8/BOM,
+recognized information tags and a standalone signed `offset` in milliseconds (last valid value,
+up to one hour). Positive offset advances lyrics: it is subtracted and clamps at zero. Equal
+timestamps are merged in original order with line breaks; empty timed rows clear highlighting.
+Unanchored text becomes a non-highlighted preamble; interior plain blank lines are preserved,
+outer blanks are trimmed. Malformed/unknown tags, including literal timestamps above 24 hours,
+remain text, not invented timing; invalid encoding, excessive size or offset-adjusted overflow
+produce a controlled error. Word-level karaoke is not supported.
+
+Phone's 48 dp artwork/text toggle overlays the existing square artwork without changing player,
+seek or volume geometry. A lazy lyrics list highlights the current timestamped row and smoothly
+follows it; manual scrolling suspends following until the explicit Current line button is pressed.
+Plain text has no timed highlight or follow button. Identity-checked reading position and view mode
+survive Activity recreation/rebind without persisting text. Returning to artwork retains its cache.
+Existing reduced-motion settings disable transitions. New Server and Phone labels have English
+fallback and Russian resources; the legacy Server presentation remains English.
+
+All fetches use `PhoneConnectionService` → `RemoteClientController` and the existing API client,
+with cancellable read-only HTTP work. Server/connection/track/occurrence/generation checks reject
+late responses; old text is cleared immediately on change or disconnect. Closing/stopping the view
+cancels work. Highlighting consumes the service-owned `PlaybackUiSnapshot` receipt-time anchor in
+the existing visible Player progress updates, not a second clock, timer or REST poll. API positions
+remain second-granularity, so precise karaoke synchronization is not promised. Pause, confirmed
+seek and rebind use the shared model. The maintainer confirmed basic Phone operation; full timing,
+gestures, accessibility and regression checks remain open. The next task expands formats/encodings,
+redesigns lyric typography, adds timestamp-row seeking and moves prefetch/ready-text retention to
+the existing Phone runtime. Those changes are not implemented here; [`STATUS.md`](STATUS.md)
+separates confirmed evidence from the remaining matrix.
+
 ## Security model
 
 This remains a trusted-local-network design. Wi-Fi Direct provides link encryption, but API HTTP
@@ -1089,5 +1244,6 @@ Exact automation, artifacts, device coverage, and remaining product limitations 
 Future work is maintained in [`ROADMAP.md`](ROADMAP.md). Agreed near-term presentation changes
 include exact Album/Artist navigation from a track and upward mini-to-full player expansion,
 replacing the separate Player tab. These are future scope; the current `0.8.0` architecture and
-four-tab behavior documented above remain unchanged. Lyrics source research is also near-term;
-repeat controls and a Poweramp-owned sleep timer have lower priority.
+four-tab behavior documented above remain unchanged. An unreleased local lyrics prototype now reads
+LRC/FLAC through an approved Server-side read-only folder grant; actual Phone validation is pending.
+Repeat controls and a Poweramp-owned sleep timer have lower priority.
