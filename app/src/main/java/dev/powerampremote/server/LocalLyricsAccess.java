@@ -64,6 +64,7 @@ final class LocalLyricsAccess {
                 } catch (RuntimeException ignored) { /* already revoked */ }
             }
             preferences.edit().putString("trees", new JSONArray(trees).toString()).apply();
+            changed(); refreshGrants();
             return true;
         } catch (RuntimeException exception) {
             return false;
@@ -74,6 +75,38 @@ final class LocalLyricsAccess {
         return storedTrees().size();
     }
 
+    synchronized LyricsTextDecoder.Encoding encoding() {
+        try { return LyricsTextDecoder.Encoding.valueOf(preferences.getString("encoding", "AUTO")); }
+        catch (IllegalArgumentException exception) { return LyricsTextDecoder.Encoding.AUTO; }
+    }
+
+    synchronized void encoding(LyricsTextDecoder.Encoding value) {
+        if (value == encoding()) return;
+        preferences.edit().putString("encoding", value.name()).apply();
+        changed();
+    }
+
+    synchronized long version() { return Math.max(1, preferences.getLong("version", 1L)); }
+
+    synchronized boolean refreshGrants() {
+        int mask = 0;
+        List<String> trees = storedTrees();
+        for (int i = 0; i < trees.size(); i++) {
+            for (UriPermission permission : resolver.getPersistedUriPermissions()) {
+                if (permission.isReadPermission() && trees.get(i).equals(permission.getUri().toString())) mask |= 1 << i;
+            }
+        }
+        int previous = preferences.getInt("grant_mask", mask);
+        preferences.edit().putInt("grant_mask", mask).apply();
+        if (previous != mask) changed();
+        return previous != mask;
+    }
+
+    private void changed() {
+        long value = version();
+        preferences.edit().putLong("version", value == Long.MAX_VALUE ? 1 : value + 1).apply();
+    }
+
     synchronized void forget() {
         for (String value : storedTrees()) {
             try {
@@ -82,6 +115,7 @@ final class LocalLyricsAccess {
             } catch (RuntimeException ignored) { /* already revoked */ }
         }
         preferences.edit().remove("trees").apply();
+        changed(); refreshGrants();
     }
 
     private List<String> storedTrees() {

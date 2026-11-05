@@ -17,6 +17,7 @@ final class RemoteStateJson {
         json.append('{');
         appendNumber(json, "apiVersion", 1L);
         appendNumber(json, "revision", state.revision);
+        appendNumber(json, "lyricsAccessVersion", state.lyricsAccessVersion);
         appendBoolean(json, "powerampAvailable", state.powerampAvailable);
         appendBoolean(json, "hasTrack", track != null);
         appendNullablePositiveNumber(json, "trackId", track != null ? track.id : 0L);

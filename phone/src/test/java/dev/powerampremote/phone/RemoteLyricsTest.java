@@ -58,22 +58,17 @@ public class RemoteLyricsTest {
         assertThrows(IllegalArgumentException.class, () -> RemoteLyrics.parse(SYNCED.replace("sidecar_lrc", "file:///private"), 41));
     }
 
-    @Test public void rejectsOldTrackServerOccurrenceAndHiddenViewResponses() {
-        LyricsRequestGate gate = new LyricsRequestGate();
-        gate.select("server-a", "queue-entry-1", 41);
-        long request = gate.begin();
-        assertTrue(gate.accepts(request, 41));
-        assertFalse(gate.accepts(request, 42));
-        assertFalse(gate.select("server-a", "queue-entry-1", 41));
-        assertTrue(gate.accepts(request, 41));
-        gate.select("server-a", "queue-entry-2", 41);
-        assertFalse(gate.accepts(request, 41));
-        request = gate.begin();
-        gate.select("server-b", "queue-entry-2", 41);
-        assertFalse(gate.accepts(request, 41));
-        request = gate.begin();
-        gate.invalidate();
-        assertFalse(gate.accepts(request, 41));
+    @Test public void rejectsOldTrackServerConnectionAndOccurrenceActions() {
+        LyricsRuntimeState runtime = new LyricsRuntimeState();
+        runtime.select("server-a", 41, null, 0);
+        long request = runtime.begin();
+        assertFalse(runtime.complete(request, RemoteLyrics.status(42,"not_found"), 1));
+        runtime.select("server-b", 41, null, 2);
+        assertFalse(runtime.complete(request, RemoteLyrics.parse(SYNCED,41), 3));
+        request = runtime.begin(); runtime.disconnected();
+        assertFalse(runtime.complete(request, RemoteLyrics.parse(SYNCED,41), 4));
+        assertNull(LyricsSeekPolicy.seconds(1000L,60,true,"server-a/queue-entry-1","server-a/queue-entry-2"));
+        // Hiding the panel is intentionally NOT a runtime cancellation anymore.
     }
 
     @Test public void cancellationClosesActiveConnectionAndRejectsLateAttachment() throws Exception {

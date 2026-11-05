@@ -75,11 +75,18 @@
             android:textSize="11sp" />
     </FrameLayout>
 
-    <dev.powerampremote.phone.ArtworkTransitionFrameLayout
-        android:id="@+id/album_art_container"
+    <dev.powerampremote.phone.SquareArtworkFrameLayout
+        android:id="@+id/player_visual_region"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
+        android:clipChildren="false"
+        android:clipToPadding="false">
+
+    <dev.powerampremote.phone.ArtworkTransitionFrameLayout
+        android:id="@+id/album_art_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
         android:background="@drawable/album_art_background"
         android:contentDescription="@string/album_art_description">
 
@@ -101,6 +108,7 @@
             android:importantForAccessibility="no"
             android:scaleType="centerCrop"
             android:visibility="invisible" />
+    </dev.powerampremote.phone.ArtworkTransitionFrameLayout>
         <dev.powerampremote.phone.LyricsPanel
             android:id="@+id/lyrics_panel"
             android:layout_width="match_parent"
@@ -119,7 +127,7 @@
             android:padding="12dp"
             android:src="@drawable/ic_lyrics"
             android:tint="@color/text_primary" />
-    </dev.powerampremote.phone.ArtworkTransitionFrameLayout>
+    </dev.powerampremote.phone.SquareArtworkFrameLayout>
 
     <TextView
         android:id="@+id/track_title"

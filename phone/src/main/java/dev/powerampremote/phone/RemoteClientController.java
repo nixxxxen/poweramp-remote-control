@@ -20,6 +20,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -157,28 +158,55 @@ final class RemoteClientController implements NsdDiscoveryClient.Listener,
         void onStateChanged(RemoteState state, long receivedRealtimeMilliseconds);
         void onArtworkChanged(Bitmap artwork);
         default void onArtworkBytesChanged(byte[] artwork) { }
+        default void onLyricsChanged(String serverId, RemoteLyrics lyrics) { }
         void onCommandError(boolean authenticationError);
     }
 
-    interface LyricsCallback {
-        void onResult(int connectionGeneration, RemoteLyrics lyrics);
+    private final LyricsRuntimeState lyricsState = new LyricsRuntimeState();
+    private RemoteState lyricsTrack;
+    private LyricsReadRequest lyricsReadRequest;
+    private final java.util.concurrent.ThreadPoolExecutor lyricsExecutor =
+            new java.util.concurrent.ThreadPoolExecutor(1, 1, 0, java.util.concurrent.TimeUnit.SECONDS,
+                    new java.util.concurrent.ArrayBlockingQueue<>(1), runnable -> {
+                        Thread thread = new Thread(runnable, "remote-current-lyrics");
+                        thread.setDaemon(true); return thread;
+                    });
+
+    RemoteLyrics lyricsSnapshot() { return lyricsState.snapshot(); }
+    String lyricsServerId() { return lyricsState.server(); }
+
+    void retryLyrics() {
+        if (!active || !connected) {
+            cancelLyricsWork(); lyricsState.disconnected();
+            listener.onLyricsChanged(lyricsState.server(), lyricsState.snapshot()); return;
+        }
+        cancelLyricsWork(); lyricsState.retry(); updateCurrentLyrics(lyricsTrack);
     }
 
-    private LyricsReadRequest lyricsReadRequest;
-
-    LyricsReadRequest requestLyrics(long realId, LyricsCallback callback) {
+    private void cancelLyricsWork() {
         if (lyricsReadRequest != null) lyricsReadRequest.cancel();
-        LyricsReadRequest request = new LyricsReadRequest();
-        lyricsReadRequest = request;
+        lyricsReadRequest = null;
+        lyricsExecutor.purge();
+    }
+
+    private void updateCurrentLyrics(RemoteState state) {
+        lyricsTrack = state;
+        String server = credentials == null ? null : credentials.serverId;
+        long realId = state == null || !state.hasTrack || state.trackRealId == null ? 0 : state.trackRealId;
+        if (lyricsState.select(server, realId, state == null ? null : state.lyricsAccessVersion,
+                SystemClock.elapsedRealtime())) cancelLyricsWork();
+        if (!active || !connected || credentials == null || endpoint == null || !lyricsState.needsRequest()) {
+            listener.onLyricsChanged(lyricsState.server(), lyricsState.snapshot());
+            return;
+        }
+        long requestId = lyricsState.begin();
+        listener.onLyricsChanged(lyricsState.server(), lyricsState.snapshot());
+        LyricsReadRequest request = new LyricsReadRequest(); lyricsReadRequest = request;
         PairingCredentials currentCredentials = credentials;
         DiscoveredServer currentEndpoint = endpoint;
         int generation = connectionGeneration;
-        if (!active || !connected || currentCredentials == null || currentEndpoint == null) {
-            callback.onResult(generation, RemoteLyrics.status(realId, "disconnected"));
-            return request;
-        }
         try {
-            request.queued(libraryExecutor.submit(() -> {
+            request.queued(lyricsExecutor.submit(() -> {
                 RemoteLyrics result;
                 try {
                     result = apiClient.getLyrics(currentEndpoint, currentCredentials.token, realId, request);
@@ -189,15 +217,17 @@ final class RemoteClientController implements NsdDiscoveryClient.Listener,
                 }
                 RemoteLyrics delivered = result;
                 mainHandler.post(() -> {
-                    if (!request.isCancelled() && generation == connectionGeneration) {
-                        callback.onResult(generation, delivered);
+                    if (active && !request.isCancelled() && generation == connectionGeneration
+                            && lyricsState.complete(requestId, delivered, SystemClock.elapsedRealtime())) {
+                        if (lyricsReadRequest == request) lyricsReadRequest = null;
+                        listener.onLyricsChanged(lyricsState.server(), lyricsState.snapshot());
                     }
                 });
             }));
         } catch (RejectedExecutionException exception) {
-            callback.onResult(generation, RemoteLyrics.status(realId, "disconnected"));
+            lyricsState.complete(requestId, RemoteLyrics.status(realId, "read_error"), SystemClock.elapsedRealtime());
+            listener.onLyricsChanged(lyricsState.server(), lyricsState.snapshot());
         }
-        return request;
     }
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -566,6 +596,8 @@ final class RemoteClientController implements NsdDiscoveryClient.Listener,
             // Service teardown can race an explicit Forget; memory is already cleared.
         }
         credentials = null;
+        cancelLyricsWork(); lyricsState.clear(); lyricsTrack = null;
+        listener.onLyricsChanged(null, lyricsState.snapshot());
         operationGeneration++;
         resetTransportChoice();
         pendingPairing = null;
@@ -1410,6 +1442,7 @@ final class RemoteClientController implements NsdDiscoveryClient.Listener,
             return;
         }
         credentials = paired;
+        clearLyricsForServer(paired.serverId);
         authenticationRequired = false;
         pendingPairing = null;
         mainHandler.removeCallbacks(qrPairingTimeoutRunnable);
@@ -1497,6 +1530,7 @@ final class RemoteClientController implements NsdDiscoveryClient.Listener,
             return;
         }
         credentials = paired;
+        clearLyricsForServer(paired.serverId);
         authenticationRequired = false;
         pendingPairing = null;
         clearManualPairingState();
@@ -1633,6 +1667,7 @@ final class RemoteClientController implements NsdDiscoveryClient.Listener,
             pendingEndpoint = null;
             socketAttempts.confirm(attemptId);
             endpoint = confirmed;
+            cancelLyricsWork(); lyricsState.disconnected(); // replacement transport invalidates pending HTTP, not ready text
             connectionGeneration++;
             artworkGeneration++;
             artworkRequestKey = null;
@@ -1662,6 +1697,7 @@ final class RemoteClientController implements NsdDiscoveryClient.Listener,
         if (!socketAttempts.confirmed(attemptId) || !connected
                 || state.revision <= connectionLastRevision) return;
         connectionLastRevision = state.revision;
+        updateCurrentLyrics(state);
         listener.onStateChanged(state, receivedRealtimeMilliseconds);
         requestArtwork(state);
     }
@@ -1679,6 +1715,8 @@ final class RemoteClientController implements NsdDiscoveryClient.Listener,
             socketAttempts.loseConfirmed();
             connected = false;
             connectionGeneration++;
+            cancelLyricsWork(); lyricsState.disconnected();
+            listener.onLyricsChanged(lyricsState.server(), lyricsState.snapshot());
         }
         record(type == RemoteWebSocket.FailureType.PROTOCOL
                         ? ConnectionDiagnostics.Reason.PROTOCOL_FAILURE
@@ -2407,8 +2445,15 @@ final class RemoteClientController implements NsdDiscoveryClient.Listener,
         disconnectConfirmedSocket();
     }
 
+    private void clearLyricsForServer(String server) {
+        if (Objects.equals(server, lyricsState.server())) return;
+        cancelLyricsWork(); lyricsState.clear(); lyricsTrack = null;
+        listener.onLyricsChanged(null, lyricsState.snapshot());
+    }
+
     private void disconnectConfirmedSocket() {
-        if (lyricsReadRequest != null) lyricsReadRequest.cancel();
+        cancelLyricsWork(); lyricsState.disconnected();
+        listener.onLyricsChanged(lyricsState.server(), lyricsState.snapshot());
         connectionGeneration++;
         connected = false;
         RemoteWebSocket current = webSocket;
@@ -2461,6 +2506,7 @@ final class RemoteClientController implements NsdDiscoveryClient.Listener,
         controlExecutor.shutdownNow();
         artworkExecutor.shutdownNow();
         libraryExecutor.shutdownNow();
+        lyricsExecutor.shutdownNow(); lyricsState.clear();
         libraryArtworkExecutor.shutdownNow();
         libraryArtworkRequests.clear();
         representativeArtworkRequests.clear();

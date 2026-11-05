@@ -4,7 +4,7 @@ Poweramp Remote is distributed under the MIT License except for the specifically
 Poweramp API-derived portions below. The applications also include third-party libraries under
 their respective licenses.
 
-Release distributors should provide this file and `licenses/Apache-2.0.txt` with both APKs.
+Distributors should provide this file and the complete `licenses/` directory with the APKs.
 
 ## Poweramp public Intent and ContentProvider APIs
 
@@ -38,15 +38,18 @@ Poweramp and Max MP do not sponsor or endorse Poweramp Remote.
 The Server and Phone Client include the following direct runtime dependencies:
 
 - AndroidX Activity 1.13.0;
-- AndroidX Media3 Common and Session 1.10.1;
+- AndroidX Media3 Common, Session, Decoder, Container and Extractor 1.10.1;
+- mp4parser isoparser 1.9.56 (Server lyrics atom framing);
+- Gagravarr VorbisJava Core 0.8 (Server Ogg packet framing);
 - JourneyApps ZXing Android Embedded 4.3.0;
 - ZXing Core 3.5.4.
 
 Their resolved runtime graphs also include AndroidX annotation, arch, collection, Compose runtime
 annotation, concurrent, core, ExifInterface, interpolator, lifecycle, media, Media3 datasource and
 database, NavigationEvent, ProfileInstaller, SavedState, Startup, Tracing, and
-VersionedParcelable components; Kotlin standard library 2.1.20; kotlinx.coroutines 1.9.0; JetBrains
-annotations 23.0.0; Guava 33.3.1-android and failureaccess 1.0.2; and JSpecify 1.0.0.
+VersionedParcelable components; Kotlin standard library 1.8.0 (Server) / 2.1.20 (Phone);
+kotlinx.coroutines 1.9.0; JetBrains annotations 13.0 (Server) / 23.0.0 (Phone); Guava 33.3.1-android
+and failureaccess 1.0.2; and JSpecify 1.0.0.
 
 These components are licensed under the Apache License 2.0. The repository also distributes the
 Apache-licensed Gradle wrapper. A complete copy of the license is in
@@ -63,8 +66,56 @@ Project license sources:
 - [JSpecify](https://github.com/jspecify/jspecify/blob/v1.0.0/LICENSE)
 - [JetBrains annotations](https://github.com/JetBrains/java-annotations/blob/23.0.0/LICENSE.txt)
 - [Gradle](https://github.com/gradle/gradle/blob/master/LICENSE)
+- [mp4parser](https://github.com/sannies/mp4parser) — Apache-2.0, unmodified Maven artifact
+  `org.mp4parser:isoparser:1.9.56`. The upstream
+  [`NOTICE`](licenses/mp4parser-NOTICE.txt) is retained with CoreMedia, castLabs, Sebastian Annies,
+  Apache Software Foundation and Stanislav Vitvitskiy attributions. Its H.264 parsing code is
+  MIT-licensed; the permission/warranty terms in the MIT section below apply to that portion too.
+- [VorbisJava](https://github.com/Gagravarr/VorbisJava) — Apache-2.0, unmodified Maven artifact
+  `org.gagravarr:vorbis-java-core:0.8`.
 
-### Notices carried by Kotlin standard library 2.1.20
+## Mozilla charset detector (Server)
+
+`com.github.albfernandez:juniversalchardet:2.5.0` is included unmodified under the Mozilla Public
+License 1.1 option of its MPL-1.1/GPL-2.0/LGPL-2.1 tri-license. Complete license:
+[`licenses/MPL-1.1.txt`](licenses/MPL-1.1.txt).
+Original Mozilla Universal charset detector code: Netscape Communications Corporation, copyright
+2001; contributors include Shy Shalom, Kohei TAKETA (Java port), and Alb Fernandez.
+[Project](https://github.com/albfernandez/juniversalchardet);
+[corresponding versioned source](https://repo.maven.apache.org/maven2/com/github/albfernandez/juniversalchardet/2.5.0/juniversalchardet-2.5.0-sources.jar).
+
+## AspectJ runtime (Server, mp4parser dependency)
+
+`org.aspectj:aspectjrt:1.9.7` is included unmodified under Eclipse Public License 2.0, as declared
+by that artifact's POM. Complete license: [`licenses/EPL-2.0.txt`](licenses/EPL-2.0.txt).
+[Exact upstream source](https://github.com/eclipse-aspectj/aspectj/tree/V1_9_7);
+[corresponding Maven source](https://repo.maven.apache.org/maven2/org/aspectj/aspectjrt/1.9.7/aspectjrt-1.9.7-sources.jar).
+No AspectJ compiler or build-time weaving is added to Poweramp Remote.
+
+## SLF4J (Server, metadata library diagnostics)
+
+`org.slf4j:slf4j-api:2.0.17` and `org.slf4j:slf4j-nop:2.0.17` are included unmodified under MIT.
+The no-operation provider prevents metadata-library diagnostic output.
+[Source/license](https://github.com/qos-ch/slf4j/tree/v_2.0.17).
+
+Copyright (c) 2004-2022 QOS.ch Sarl (Switzerland). All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction,
+including without limitation the rights to use, copy, modify, merge, publish, distribute,
+sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or
+substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## Notices carried by Kotlin standard library 2.1.20 (Phone)
 
 Parts of Kotlin's collections are derived from GWT, Copyright 2007-2008 Google Inc. Parts of its
 unsigned-number implementation are derived from Guava's `UnsignedLongs`, Copyright 2011 The Guava

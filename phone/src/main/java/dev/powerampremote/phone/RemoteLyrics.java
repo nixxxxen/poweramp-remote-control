@@ -44,7 +44,8 @@ final class RemoteLyrics {
             String status = root.getString("status");
             if (!"ready".equals(status)) return status(expectedId, status);
             String source = root.getString("source");
-            if (!"sidecar_lrc".equals(source) && !"embedded_flac".equals(source)) {
+            if (!java.util.Arrays.asList("sidecar_lrc", "embedded_flac", "embedded_id3", "embedded_mp4",
+                    "embedded_vorbis", "embedded_opus").contains(source)) {
                 throw new IllegalArgumentException("Unsupported lyrics source");
             }
             String kind = root.getString("kind");

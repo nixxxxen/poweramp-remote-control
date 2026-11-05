@@ -17,7 +17,7 @@ final class LyricsResult {
 
     enum Status {
         READY, NO_TRACK, NOT_FOUND, ACCESS_REQUIRED, UNSUPPORTED, READ_ERROR,
-        TOO_LARGE, STALE_TRACK, PROVIDER_UNAVAILABLE, CANCELLED
+        TOO_LARGE, STALE_TRACK, PROVIDER_UNAVAILABLE, CANCELLED, ENCODING_REQUIRED
     }
 
     static final class Line {
@@ -37,6 +37,12 @@ final class LyricsResult {
     final boolean synchronizedText;
 
     LyricsResult(long id, Status status, String source, List<Line> lines) {
+        if (lines.size() > MAX_LINES) throw new LrcParser.TooLargeException();
+        int bytes = 0;
+        for (Line line : lines) {
+            bytes += line.text.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+            if (line.text.length() > MAX_LINE_CHARACTERS || bytes > MAX_TEXT_BYTES) throw new LrcParser.TooLargeException();
+        }
         this.trackRealId = id;
         this.status = status;
         this.source = source;

@@ -206,6 +206,7 @@ public final class MainActivity extends Activity implements RemotePlaybackServic
                 view -> requestPowerampLibraryPermission()
         );
         lyricsAccessStatus = findViewById(R.id.lyrics_access_status);
+        findViewById(R.id.lyrics_encoding_button).setOnClickListener(view -> chooseLyricsEncoding());
         findViewById(R.id.lyrics_folder_button).setOnClickListener(view -> {
             try { startActivityForResult(LocalLyricsAccess.picker(), LYRICS_FOLDER_REQUEST); }
             catch (RuntimeException exception) { lyricsAccessStatus.setText(R.string.lyrics_picker_unavailable); }
@@ -294,10 +295,27 @@ public final class MainActivity extends Activity implements RemotePlaybackServic
 
     @Override public void onLyricsAccessChanged() { renderLyricsAccess(); }
 
+    private void chooseLyricsEncoding() {
+        if (remoteService == null) return;
+        LyricsTextDecoder.Encoding[] values = LyricsTextDecoder.Encoding.values();
+        String[] labels = new String[values.length];
+        for (int i = 0; i < values.length; i++) labels[i] = values[i] == LyricsTextDecoder.Encoding.AUTO
+                ? getString(R.string.lyrics_encoding_auto) : values[i].charset;
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.lyrics_encoding_title)
+                .setSingleChoiceItems(labels, remoteService.lyricsEncoding().ordinal(), (dialog, which) -> {
+                    if (remoteService != null) remoteService.setLyricsEncoding(values[which]);
+                    dialog.dismiss();
+                }).setNegativeButton(android.R.string.cancel, null).show();
+    }
+
     private void renderLyricsAccess() {
         if (lyricsAccessStatus == null) return;
         int count = remoteService == null ? 0 : remoteService.lyricsFolderCount();
         lyricsAccessStatus.setText(getString(R.string.lyrics_folder_count, count));
+        android.widget.Button encoding = findViewById(R.id.lyrics_encoding_button);
+        LyricsTextDecoder.Encoding choice = remoteService == null ? LyricsTextDecoder.Encoding.AUTO : remoteService.lyricsEncoding();
+        encoding.setText(getString(R.string.lyrics_encoding_choice,
+                choice == LyricsTextDecoder.Encoding.AUTO ? getString(R.string.lyrics_encoding_auto) : choice.charset));
     }
 
     private void checkCurrentLyrics() {
@@ -312,7 +330,7 @@ public final class MainActivity extends Activity implements RemotePlaybackServic
                     if (!activityStarted || generation != lyricsProbeGeneration) return;
                     lyricsAccessStatus.setText(result.status == LyricsResult.Status.READY
                             ? getString(R.string.lyrics_check_ready, getString("sidecar_lrc".equals(result.source)
-                                    ? R.string.lyrics_source_lrc : R.string.lyrics_source_flac), result.lines.size(),
+                                    ? R.string.lyrics_source_lrc : R.string.lyrics_source_embedded), result.lines.size(),
                                     result.synchronizedText ? getString(R.string.lyrics_synced)
                                             : getString(R.string.lyrics_plain))
                             : getString(lyricsStatusResource(result.status)));
@@ -328,6 +346,7 @@ public final class MainActivity extends Activity implements RemotePlaybackServic
             case ACCESS_REQUIRED: return R.string.lyrics_access_required;
             case UNSUPPORTED: return R.string.lyrics_unsupported;
             case TOO_LARGE: return R.string.lyrics_too_large;
+            case ENCODING_REQUIRED: return R.string.lyrics_encoding_required;
             case STALE_TRACK:
             case CANCELLED: return R.string.lyrics_stale;
             case PROVIDER_UNAVAILABLE: return R.string.lyrics_provider_unavailable;

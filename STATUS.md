@@ -16,7 +16,127 @@ SHA-256 digests match the verified local bundle below. Phone includes the connec
 Server is the exact previously published `0.11.0` binary. Earlier Library/Queue signed validation
 is retained separately as historical evidence.
 
-## Local lyrics prototype — unreleased (2026-11-04)
+## Lyrics completion — unreleased (2026-11-05)
+
+Branch `codex/lyrics-prototype`, base `12ddcd8`. The maintainer confirmed basic prototype reading
+and display; this task implements the requested expansion, not a release. Server remains
+`0.11.0`/14, Phone `0.8.0`/17, API `v1`. The expanded implementation is recorded as a local
+checkpoint; no push, tag or release task was run.
+
+Implemented changes and actual causes:
+
+- Activity owned/cancelled the read in `onStop`, discarded ready text and reloaded when opened.
+  Current-track prefetch now belongs to the existing controller/service, with a dedicated bounded
+  executor separate from controls/artwork/Library. Repeated snapshots and UI listeners share one
+  attempt/result. Eight ready entries use stable Server ID + underlying ID, not Queue entry IDs.
+  Current ready text survives screen-off/rebind/brief reconnect; revisit TTL is five minutes.
+  A replacement connection cancels an unfinished old HTTP generation but retains a ready result.
+- Main is now a subscriber: closing text or stopping the Activity does not cancel the shared read
+  or force loading. Mode is a separate private boolean; manual offset/follow state is identity-gated
+  in service memory/saved state. Forget, Server change and access/settings generation clear text.
+  Server additively publishes `lyricsAccessVersion`, persistent across restarts, on its folder/
+  encoding changes and observed grant revocation through the existing access probe. No polling.
+- The lyric list previously sat over a visible artwork background/clip and used uniformly small
+  text. Artwork and lyrics are now siblings: text mode hides the whole artwork surface, including
+  frame/image/shadow/clip. Active phrases are large, muted from the cached artwork palette;
+  surrounding/past rows are smaller/gray, wrap without ellipsis and smoothly move/scale. Neutral
+  fallback, reduced motion, manual scrolling and Current line remain. Technical captions are gone.
+- Timestamped-row taps use the existing integer-second seek and pending/confirmed-position path.
+  Milliseconds are floored (1250 → 1 s), invalid/out-of-duration values rejected. Exact displayed
+  Server/occurrence/settings identity and live connection gate dispatch. No Play command is sent;
+  scroll and untimed rows cannot seek. Shared receipt-time anchor remains the only playback clock.
+- Server keeps same-basename external LRC priority and read-only SAF access. Added BOM UTF-16/32,
+  conservative legacy models plus explicit Server encoding selection, Media3 ID3v2.2/3/4 USLT/SYLT,
+  MP4 ©lyr and Ogg Vorbis/Opus LYRICS. SYLT MPEG-frame timestamps remain plain, never false ms.
+  Metadata budgets, output limits, no-progress/deadline checks and cancellation/resource closure
+  remain bounded. MP4 skips audio instead of copying/mapping it. No audio, tags or LRC are written.
+
+The [full support/evidence matrix](PROJECT.md#formats-encodings-and-evidence) distinguishes
+implemented field/encoding/timing from device verification. New fixtures contain original text,
+not real lyrics/audio. Legacy encoding detection is statistical, not guaranteed: short/ambiguous
+input returns `encoding_required`; an explicit choice reads Windows-1251/1252/KOI8-R. Unicode/BOM
+has priority; a legacy fallback does not corrupt valid UTF-8. Invalid embedded encoding does not
+incorrectly suggest that an LRC setting repairs an audio tag.
+
+Dependencies were evaluated rather than claiming all Poweramp formats from a library name.
+Selected Java pins: Media3 Extractor `1.10.1` (matching Phone), mp4parser `1.9.56`, VorbisJava `0.8`,
+juniversalchardet `2.5.0`; SLF4J no-op `2.0.17` suppresses library diagnostic output. TagLib's native
+wrapper lacks SYLT/budget hooks and adds ABI/toolchain cost; Jaudiotagger's complete readers require
+paths rather than bounded SAF channels. Neither was added. APK native-entry count is zero. Server
+grew from 500,677 to 3,467,650 bytes (about 0.48 → 3.31 MiB); Phone is 5,546,223 bytes. Full notices,
+source links, MPL-1.1, EPL-2.0 and mp4parser NOTICE are included in Server assets and the repository.
+No dependency source is modified; no native build/SDK upgrade is needed.
+
+Verification:
+
+```text
+clean :app:testDebugUnitTest :phone:testDebugUnitTest
+:app:lintDebug :phone:lintDebug :app:assembleDebug :phone:assembleDebug
+```
+
+- One final clean combined wrapper run: **BUILD SUCCESSFUL**, 18 s, 101 tasks executed.
+- Server **169/169** JVM tests / 33 classes; Phone **243/243** / 52 classes; **412 total**, no
+  failures/errors/skips. New coverage includes BOM/legacy/ambiguous encoding, all ID3 versions and
+  declared strings, ms/frame SYLT, multi-page Ogg/Opus, UTF-8/UTF-16 MP4 after a >4 MiB audio block,
+  malformed bounds/oversized metadata, cancellation/deadline, access-version/anchor preservation,
+  cache TTL/LRU, dedup/stale/reconnect/Forget, paused seek/floor/bounds, palette and resource parity.
+  Existing metadata/control/Web UI, Library/Search/Queue, transport/navigation/anchor tests pass.
+- Earlier targeted tests found and fixed MP4 lookahead versus physical channel bounds and UTF-16
+  generic-box verification behavior. The final read-only adapter avoids that data-dumping writer
+  path. A legacy Auto fixture intentionally requiring explicit choice was retained as a safe
+  ambiguity case rather than weakening confidence thresholds. No extra clean/full suites repeated.
+- Lint: zero errors. Server **6 update advisories** (wrapper, pinned Media3/SLF4J/VorbisJava/charset,
+  test JSON); Phone **27 existing warnings**. Existing getAllNetworks/Gradle deprecations remain.
+  Pins are compatible/tested here, not represented as the newest versions.
+- Both debug APKs assemble, retain min API 26 / target/compile 36, expected package IDs/versions,
+  one foreground runtime each and no new storage/media permission. Scheme v2 signatures verify
+  with the existing permanent certificate, and both pass `zipalign -c -P 16 4`. The same local
+  debug-only signing init used for the checkpoint allows data-preserving test updates; no release
+  signing/build configuration or publication is changed. Server's metadata dependency additions
+  and generated license-asset task are the only new build work.
+- Current APKs: `app/build/outputs/apk/debug/app-debug.apk`,
+  `phone/build/outputs/apk/debug/phone-debug.apk`.
+  SHA-256: Server `ba426c76f1759e46adbf5ca3c038418afa557828d5b32d1addbd16ef0de8e3bf`;
+  Phone `d0c8774c7e2745f146a984c53992963480692dc11a90b2f63ef3c2ac7fef4db8`.
+- `git diff --check` passes. No saved Bearer token, lyrics or private paths were read for a new
+  agent device/API audit. No full new device matrix is claimed; the prior prototype audit below
+  is historical.
+
+Maintainer follow-up (2026-11-05): the expanded functionality works in ordinary use. This does not
+individually confirm every format/encoding or lifecycle case below. Requested next presentation
+changes are brighter artwork-derived active text, a subtle plain-text-only "Текст не синхронизирован"
+notice, invisible lyrics scrollbars, moving the artwork/text toggle and Queue action into the
+lower controls, a matching toggle morph, and bottom-up Queue opening/downward dismissal.
+These presentation changes are not implemented in this checkpoint.
+
+Remaining manual checks — **not individually confirmed for these APKs**:
+
+- [ ] Real MP3 ID3v2.2/3/4 USLT/SYLT (ms and MPEG frames), FLAC, M4A/MP4, Vorbis and Opus files;
+  Unicode BOMs, Windows-1251/1252/KOI8-R, ambiguous/short text with explicit fallback, missing and
+  damaged tags, external-LRC priority. Add broader containers only after a supported reader/fixture.
+- [ ] Small screen/large system font, long wrapped phrase, artwork-derived/neutral contrast,
+  transitions and reduced motion; no residual artwork square/caption; controls/volume stay usable.
+- [ ] Track change while reading, fast panel open before completion, background current-track
+  prefetch with Main closed, stale track/Server/Queue-occurrence actions, no duplicate requests.
+- [ ] Lock/unlock, tabs, recreation/rebind and reconnect: ready text/mode/manual reading retained,
+  fresh highlight, no repeated read/loading flash; actual process death may reload.
+- [ ] Paused/playing row seek, floor/bounds, forward/back seek and confirmation; no accidental tap
+  during scroll and no seek from untimed rows; Current line resumes follow; return to artwork.
+- [ ] Forget/Server replacement, grant revoke/regrant and encoding change, startup/foreground access
+  probe, outside-tree track, removed SD, cancellation/oversize/time-limit errors and explicit retry.
+- [ ] Unchanged pairing/transport, MediaSession, artwork/theme/swipes, Library/Search/Queue,
+  mini-player/navigation and existing playback controls.
+
+Known boundaries: local ExternalStorageProvider trees / lowercase same-basename .lrc; metadata
+budgets can reject very large tags/directories. Other containers (APE/WMA/WAV/AIFF/DSF), Ogg FLAC/
+Speex/chained lyric switching, MP4 mdta/protected media and encrypted/compressed ID3 are not
+advertised. No instant external-edit/revocation event or word karaoke is invented. Current ready
+text can outlive cache TTL until track/settings change; old-file revisits expire after five minutes.
+
+## Local lyrics prototype — checkpoint 12ddcd8 (2026-11-04)
+
+The following is historical checkpoint evidence. Its format limitations, test counts, APK hashes
+and pending follow-up describe `12ddcd8`, **not** the expanded current debug APKs above.
 
 Branch `codex/lyrics-prototype`, based on local `main` at `bf39bba`. The maintainer approved the
 extra Server-side read-only music-folder selection. Research and the prototype implementation
@@ -76,7 +196,7 @@ Official Poweramp API `38a42f3` exposes path/identity/availability, not a confir
 readback API. ID3 USLT/SYLT (including non-ms SYLT timestamps), MP4 `©lyr` and Ogg were researched
 but are **not implemented/device-verified**. The evaluated native TagLib wrapper was not added.
 Sources, LRC rules, API details and access restrictions are in
-[PROJECT.md](PROJECT.md#local-lyrics-prototype--unreleased-2026-11-04).
+[PROJECT.md](PROJECT.md#local-lyrics--unreleased-2026-11-05).
 
 Verification completed in one final combined wrapper run:
 
@@ -427,9 +547,10 @@ Confirmed areas include:
 - Wi-Fi Direct behavior still varies by Android/OEM permissions, Location Mode, approval, and
   group-owner selection.
 - Queue removal, Clear, Reorder, and Play Next are unavailable pending a separate public-API
-  investigation. The unreleased lyrics prototype supports local UTF-8 LRC/FLAC under an approved
-  read-only SAF tree; basic Phone operation is maintainer-confirmed, while the full device matrix
-  and other formats remain open. Scoped Search is deferred.
+  investigation. Local lyrics now include LRC/ID3/FLAC/MP4/Ogg and guarded legacy decoding under
+  read-only SAF, with service-owned Phone prefetch/retention and row seeking. Basic operation of
+  the expanded feature is maintainer-confirmed; the full format/device matrix remains open. Scoped Search
+  is deferred.
 - `bitRate` units and non-Queue `positionInList` index base remain Poweramp-defined uncertainties;
   API `v1` preserves their raw values.
 - Library edit visibility is snapshot-based: Reload begins a fresh snapshot. A successful local
@@ -447,9 +568,9 @@ Priorities agreed on 2026-11-04:
 
 - Near-term Phone UI: navigate directly to a track's exact Album/Artist; replace the Player tab
   with upward expansion from the mini-player, preserving the originating browsing state.
-- Near-term lyrics: expand the working local LRC/FLAC prototype with verified formats/encodings,
-  animated artwork-derived typography, current-track prefetch, service-owned text retention and
-  timestamp-row seeking; complete the remaining access/error and Phone device matrix.
+- Near-term lyrics: validate the implemented format/encoding, artwork-derived typography,
+  prefetch/retention and timestamp-row seeking on actual devices; complete the matrix above and
+  decide whether additional containers/fields are needed.
 - Advanced Queue control remains essential and requires its own supported-API audit.
 - Repeat controls are retained at lower priority; a Poweramp-owned sleep timer is optional and
   low priority for the primary walking/pocket-player use case.

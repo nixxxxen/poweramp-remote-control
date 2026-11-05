@@ -51,8 +51,24 @@ android {
 
 }
 
+// Carry full notices/source links with the debug APK, not only the future release bundle.
+def thirdPartyAssets = tasks.register('generateThirdPartyAssets', Copy) {
+    from(rootProject.file('THIRD_PARTY_NOTICES.md'))
+    from(rootProject.file('licenses')) { into 'licenses' }
+    into layout.buildDirectory.dir('generated/thirdPartyAssets')
+}
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/thirdPartyAssets'))
+tasks.named('preBuild').configure { dependsOn(thirdPartyAssets) }
+
 dependencies {
     implementation 'com.google.zxing:core:3.5.4'
+    // Metadata only: no decoding, native ABI, filesystem path access, or write API is used.
+    implementation 'androidx.media3:media3-extractor:1.10.1'
+    implementation 'org.mp4parser:isoparser:1.9.56'
+    // Metadata library diagnostics must never emit tag data; use a pinned no-op binding.
+    implementation 'org.slf4j:slf4j-nop:2.0.17'
+    implementation 'org.gagravarr:vorbis-java-core:0.8'
+    implementation 'com.github.albfernandez:juniversalchardet:2.5.0'
     testImplementation 'junit:junit:4.13.2'
     // Android provides org.json at runtime; this mirrors the shared parsing contract in JVM tests.
     testImplementation 'org.json:json:20240303'

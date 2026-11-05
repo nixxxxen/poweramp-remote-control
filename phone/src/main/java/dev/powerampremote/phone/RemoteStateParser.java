@@ -58,7 +58,8 @@ final class RemoteStateParser {
                 nullableNonNegativeInt(values, "volumeMax"),
                 nullableBoolean(values, "volumeControlAvailable"),
                 nullablePositiveLong(values, "trackId"),
-                nullablePositiveLong(values, "trackRealId")
+                nullablePositiveLong(values, "trackRealId"),
+                nullablePositiveLong(values, "lyricsAccessVersion")
         );
     }
 

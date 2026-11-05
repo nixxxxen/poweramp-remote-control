@@ -240,7 +240,8 @@ final class PlaybackStateStore {
                     current.positionAvailable,
                     volume,
                     volumeMax,
-                    volumeControlAvailable
+                    volumeControlAvailable,
+                    current.lyricsAccessVersion
             );
         });
     }
@@ -258,6 +259,14 @@ final class PlaybackStateStore {
                 listener.onStateChanged(next);
             }
         }
+    }
+
+    void setLyricsAccessVersion(long version) {
+        update(current -> current.lyricsAccessVersion == version ? current : new RemotePlaybackState(
+                current.revision + 1, current.powerampAvailable, current.track, current.playbackState,
+                current.anchorPositionSeconds, current.anchorRealtimeMilliseconds, current.shuffleMode,
+                current.artworkId, current.artworkAvailable, current.positionAvailable,
+                current.volume, current.volumeMax, current.volumeControlAvailable, version));
     }
 
     private static RemotePlaybackState copy(
@@ -285,7 +294,8 @@ final class PlaybackStateStore {
                 positionAvailable,
                 current.volume,
                 current.volumeMax,
-                current.volumeControlAvailable
+                current.volumeControlAvailable,
+                current.lyricsAccessVersion
         );
     }
 }

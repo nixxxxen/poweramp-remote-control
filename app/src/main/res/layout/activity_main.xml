@@ -379,6 +379,14 @@
                 android:textAllCaps="false" />
 
             <Button
+                android:id="@+id/lyrics_encoding_button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/lyrics_encoding_title"
+                android:textAllCaps="false" />
+
+            <Button
                 android:id="@+id/lyrics_check_button"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

@@ -72,7 +72,8 @@ final class LibraryJson {
             JSONObject lyrics = new JSONObject();
             lyrics.put("readCurrent", true);
             lyrics.put("route", RemoteApiServer.LYRICS_PATH);
-            lyrics.put("sources", new JSONArray().put("sidecar_lrc").put("embedded_flac"));
+            lyrics.put("sources", new JSONArray().put("sidecar_lrc").put("embedded_flac")
+                    .put("embedded_id3").put("embedded_mp4").put("embedded_vorbis").put("embedded_opus"));
             root.put("lyrics", lyrics);
             return root.toString();
         } catch (JSONException impossible) {

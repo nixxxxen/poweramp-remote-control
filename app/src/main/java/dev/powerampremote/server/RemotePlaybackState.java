@@ -15,6 +15,7 @@ final class RemotePlaybackState {
     final int volume;
     final int volumeMax;
     final boolean volumeControlAvailable;
+    final long lyricsAccessVersion;
 
     RemotePlaybackState(
             long revision,
@@ -88,6 +89,16 @@ final class RemotePlaybackState {
             int volumeMax,
             boolean volumeControlAvailable
     ) {
+        this(revision, powerampAvailable, track, playbackState, anchorPositionSeconds,
+                anchorRealtimeMilliseconds, shuffleMode, artworkId, artworkAvailable,
+                positionAvailable, volume, volumeMax, volumeControlAvailable, 1L);
+    }
+
+    RemotePlaybackState(long revision, boolean powerampAvailable, TrackInfo track, int playbackState,
+            int anchorPositionSeconds, long anchorRealtimeMilliseconds, int shuffleMode, long artworkId,
+            boolean artworkAvailable, boolean positionAvailable, int volume, int volumeMax,
+            boolean volumeControlAvailable, long lyricsAccessVersion) {
+        this.lyricsAccessVersion = lyricsAccessVersion;
         this.revision = revision;
         this.powerampAvailable = powerampAvailable;
         this.track = track;

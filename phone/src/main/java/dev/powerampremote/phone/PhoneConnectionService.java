@@ -155,6 +155,7 @@ public final class PhoneConnectionService extends MediaSessionService
         boolean forgetPairing() {
             if (controller == null) return false;
             currentState = null;
+            lyricsReadingState = null;
             currentPlaybackSnapshot = null;
             currentArtwork = null;
             currentArtworkData = null;
@@ -203,12 +204,19 @@ public final class PhoneConnectionService extends MediaSessionService
             return controller == null ? -1 : controller.libraryConnectionGeneration();
         }
 
-        LyricsReadRequest requestLyrics(long realId, RemoteClientController.LyricsCallback callback) {
-            if (controller == null) {
-                callback.onResult(-1, RemoteLyrics.status(realId, "disconnected"));
-                return new LyricsReadRequest();
-            }
-            return controller.requestLyrics(realId, callback);
+        RemoteLyrics lyricsSnapshot() { return controller == null ? RemoteLyrics.status(0, "disconnected") : controller.lyricsSnapshot(); }
+        String lyricsServerId() { return controller == null ? null : controller.lyricsServerId(); }
+        void retryLyrics() { if (controller != null) controller.retryLyrics(); }
+
+        boolean lyricsVisible() { return lyricsVisible; }
+        void setLyricsVisible(boolean value) {
+            if (lyricsVisible == value) return;
+            lyricsVisible = value;
+            getSharedPreferences("lyrics_presentation", MODE_PRIVATE).edit().putBoolean("visible", value).apply();
+        }
+        android.os.Bundle lyricsReadingState() { return lyricsReadingState == null ? null : new android.os.Bundle(lyricsReadingState); }
+        void saveLyricsReadingState(android.os.Bundle value) {
+            lyricsReadingState = value == null ? null : new android.os.Bundle(value);
         }
 
         long queueContentGeneration() {
@@ -372,6 +380,8 @@ public final class PhoneConnectionService extends MediaSessionService
             RemoteClientController.Status.SEARCHING;
     private long currentRetryDelayMilliseconds;
     private RemoteState currentState;
+    private boolean lyricsVisible;
+    private android.os.Bundle lyricsReadingState;
     private PlaybackUiSnapshot currentPlaybackSnapshot;
     private Bitmap currentArtwork;
     private byte[] currentArtworkData;
@@ -442,6 +452,7 @@ public final class PhoneConnectionService extends MediaSessionService
     @Override
     public void onCreate() {
         super.onCreate();
+        lyricsVisible = savedLyricsVisible(this);
         ConnectionDiagnostics.setEnabled(new ConnectionPreferences(this).developerMode());
         notificationManager = getSystemService(NotificationManager.class);
         createNotificationChannel();
@@ -739,6 +750,10 @@ public final class PhoneConnectionService extends MediaSessionService
         if (remoteSessionPlayer != null) remoteSessionPlayer.updateArtwork(currentArtworkData);
     }
 
+    @Override public void onLyricsChanged(String serverId, RemoteLyrics lyrics) {
+        for (Listener listener : listeners) listener.onLyricsChanged(serverId, lyrics);
+    }
+
     @Override
     public void onCommandError(boolean authenticationError) {
         for (Listener listener : listeners) listener.onCommandError(authenticationError);
@@ -765,6 +780,7 @@ public final class PhoneConnectionService extends MediaSessionService
             }
         }
         listener.onArtworkChanged(currentArtwork);
+        if (controller != null) listener.onLyricsChanged(controller.lyricsServerId(), controller.lyricsSnapshot());
         QueueAddOperation operation = queueAddOperation;
         if (operation != null && !operation.inFlight) {
             listener.onQueueAddCompleted(
@@ -1023,6 +1039,10 @@ public final class PhoneConnectionService extends MediaSessionService
     private static boolean isConnectedStatus(RemoteClientController.Status status) {
         return status == RemoteClientController.Status.CONNECTED
                 || status == RemoteClientController.Status.CONNECTED_DIRECT;
+    }
+
+    static boolean savedLyricsVisible(Context context) {
+        return context.getSharedPreferences("lyrics_presentation", MODE_PRIVATE).getBoolean("visible", false);
     }
 
     private void removeForegroundNotification() {

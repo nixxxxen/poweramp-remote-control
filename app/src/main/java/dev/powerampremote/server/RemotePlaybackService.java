@@ -100,8 +100,12 @@ public final class RemotePlaybackService extends Service implements PowerampClie
 
         void forgetLyricsFolders() {
             lyricsAccess.forget();
-            lyricsRepository.accessChanged();
-            for (Listener listener : listeners) listener.onLyricsAccessChanged();
+            lyricsSettingsChanged();
+        }
+
+        LyricsTextDecoder.Encoding lyricsEncoding() { return lyricsAccess.encoding(); }
+        void setLyricsEncoding(LyricsTextDecoder.Encoding encoding) {
+            lyricsAccess.encoding(encoding); lyricsSettingsChanged();
         }
 
         LyricsResult readCurrentLyrics() {
@@ -272,6 +276,7 @@ public final class RemotePlaybackService extends Service implements PowerampClie
         lyricsAccess = new LocalLyricsAccess(this);
         lyricsRepository = new LyricsRepository(new LocalLyricsReader(
                 libraryProvider, lyricsAccess));
+        stateStore.setLyricsAccessVersion(lyricsAccess.version());
         librarySource = new PowerampLibrarySource(
                 libraryProvider,
                 this::onLibraryAccessFromAnyThread,
@@ -359,7 +364,7 @@ public final class RemotePlaybackService extends Service implements PowerampClie
             startRuntime();
             if (intent != null && ACTION_LYRICS_FOLDER.equals(intent.getAction())) {
                 if (lyricsAccess.remember(intent.getData(), intent.getIntExtra("read_flags", 0))) {
-                    lyricsRepository.accessChanged();
+                    lyricsSettingsChanged();
                 }
                 for (Listener listener : listeners) listener.onLyricsAccessChanged();
             }
@@ -681,7 +686,12 @@ public final class RemotePlaybackService extends Service implements PowerampClie
         LibraryCancellation cancellation = new LibraryCancellation();
         libraryProbeCancellation = cancellation;
         try {
-            libraryProbeTask = libraryExecutor.submit(() -> librarySource.probe(cancellation));
+            libraryProbeTask = libraryExecutor.submit(() -> {
+                if (lyricsAccess.refreshGrants()) mainHandler.post(() -> {
+                    if (!destroyed) lyricsSettingsChanged();
+                });
+                librarySource.probe(cancellation);
+            });
         } catch (RejectedExecutionException ignored) {
             libraryProbeCancellation = null;
             // Service destruction intentionally rejects late refreshes.
@@ -709,6 +719,12 @@ public final class RemotePlaybackService extends Service implements PowerampClie
                 listener.onLibraryAccessChanged(state);
             }
         });
+    }
+
+    private void lyricsSettingsChanged() {
+        lyricsRepository.accessChanged();
+        stateStore.setLyricsAccessVersion(lyricsAccess.version());
+        for (Listener listener : listeners) listener.onLyricsAccessChanged();
     }
 
     private void createNotificationChannel() {

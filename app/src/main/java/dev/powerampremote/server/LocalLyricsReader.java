@@ -32,7 +32,8 @@ final class LocalLyricsReader {
             LocalLyricsAccess.Resolved file = access.resolve(path);
             stage = "sidecar";
             try (InputStream sidecar = file.open(true, cancellation)) {
-                LyricsResult result = parsed(id, "sidecar_lrc", LrcParser.parse(text(sidecar)));
+                LyricsResult result = parsed(id, "sidecar_lrc", LrcParser.parse(
+                        LyricsTextDecoder.decode(text(sidecar), access.encoding())));
                 if (result.status == LyricsResult.Status.READY) return result;
             } catch (FileNotFoundException ignored) {
                 // Only an absent sidecar falls through. Permission/read errors are not "not found".
@@ -41,9 +42,10 @@ final class LocalLyricsReader {
             }
             stage = "embedded";
             try (InputStream audio = file.open(false, cancellation)) {
-                String embedded = FlacLyricsReader.read(audio);
-                return embedded == null ? LyricsResult.status(id, LyricsResult.Status.NOT_FOUND)
-                        : parsed(id, "embedded_flac", LrcParser.parse(embedded));
+                EmbeddedLyricsReader.Text embedded = EmbeddedLyricsReader.read(audio,
+                        audio instanceof java.io.FileInputStream ? ((java.io.FileInputStream) audio).getChannel() : null,
+                        new LyricsReadBudget(cancellation, android.os.SystemClock::elapsedRealtime));
+                return parsed(id, embedded.source, embedded.lines);
             } finally {
                 cancellation.detach();
             }
@@ -60,6 +62,9 @@ final class LocalLyricsReader {
             return LyricsResult.status(id, LyricsResult.Status.NOT_FOUND);
         } catch (LrcParser.TooLargeException exception) {
             return LyricsResult.status(id, LyricsResult.Status.TOO_LARGE);
+        } catch (LyricsTextDecoder.EncodingException exception) {
+            return LyricsResult.status(id, "sidecar".equals(stage)
+                    ? LyricsResult.Status.ENCODING_REQUIRED : LyricsResult.Status.READ_ERROR);
         } catch (IOException | RuntimeException exception) {
             android.util.Log.i("LocalLyrics", "read stage=" + stage
                     + " failureClass=" + exception.getClass().getSimpleName()

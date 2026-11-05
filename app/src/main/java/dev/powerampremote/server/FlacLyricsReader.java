@@ -28,7 +28,7 @@ final class FlacLyricsReader {
         throw new LrcParser.TooLargeException();
     }
 
-    private static String comments(byte[] bytes) throws IOException {
+    static String comments(byte[] bytes) throws IOException {
         int vendor = integer(bytes, 0);
         if (vendor > bytes.length - 8) throw new IOException("Invalid FLAC metadata");
         int position = 4 + vendor;

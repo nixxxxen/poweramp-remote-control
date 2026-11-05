@@ -33,6 +33,7 @@ final class RemoteState {
     final Integer volume;
     final Integer volumeMax;
     final Boolean volumeControlAvailable;
+    final Long lyricsAccessVersion;
 
     RemoteState(long revision, boolean powerampAvailable, boolean hasTrack,
             String title, String artist, String album, String artwork,
@@ -80,6 +81,24 @@ final class RemoteState {
             Boolean liked, Boolean disliked, Boolean shuffle, Integer shuffleMode,
             Integer volume, Integer volumeMax, Boolean volumeControlAvailable,
             Long trackId, Long trackRealId) {
+        this(revision, powerampAvailable, hasTrack, title, artist, album, artwork,
+                fileType, fileTypeName, codec, bitsPerSample, sampleRate, bitRate,
+                sourceCategory, sourceCategoryName, sourceCategoryUri, positionInList, listSize,
+                durationSeconds, positionSeconds, playbackState, rating, liked, disliked, shuffle,
+                shuffleMode, volume, volumeMax, volumeControlAvailable, trackId, trackRealId, null);
+    }
+
+    RemoteState(long revision, boolean powerampAvailable, boolean hasTrack,
+            String title, String artist, String album, String artwork,
+            Integer fileType, String fileTypeName, String codec,
+            Integer bitsPerSample, Integer sampleRate, Integer bitRate,
+            Integer sourceCategory, String sourceCategoryName, String sourceCategoryUri,
+            Integer positionInList, Integer listSize, Integer durationSeconds,
+            Integer positionSeconds, String playbackState, Integer rating,
+            Boolean liked, Boolean disliked, Boolean shuffle, Integer shuffleMode,
+            Integer volume, Integer volumeMax, Boolean volumeControlAvailable,
+            Long trackId, Long trackRealId, Long lyricsAccessVersion) {
+        this.lyricsAccessVersion = lyricsAccessVersion;
         this.revision = revision;
         this.powerampAvailable = powerampAvailable;
         this.hasTrack = hasTrack;

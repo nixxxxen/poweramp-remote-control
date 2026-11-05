@@ -1,6 +1,9 @@
 package dev.powerampremote.phone;
 
 import android.content.Context;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 import android.util.AttributeSet;
 import android.view.Gravity;
@@ -13,33 +16,34 @@ import android.widget.FrameLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 
-/** Artwork-area presentation only. Position and fetching remain owned by the existing runtime. */
+/** Transparent lyrics presentation; the service owns loading, caching and playback time. */
 public final class LyricsPanel extends FrameLayout {
-    private final TextView caption;
+    interface LineAction { void seek(String identity, Long milliseconds); }
     private final TextView message;
     private final ListView list;
     private final Button followButton;
     private final Button retryButton;
     private final LinesAdapter adapter = new LinesAdapter();
     private RemoteLyrics lyrics;
+    private String identity;
     private int currentLine = -1;
+    private int activeColor = LyricsColors.active(null);
     private boolean following = true;
+    private boolean seekEnabled;
     private long position = -1;
+    private LineAction lineAction;
 
     public LyricsPanel(Context context, AttributeSet attributes) {
         super(context, attributes);
-        setBackgroundColor(context.getColor(R.color.surface));
         setClickable(true);
-        caption = text(11);
-        caption.setPadding(dp(14), dp(8), dp(56), 0);
-        addView(caption, new LayoutParams(-1, dp(40), Gravity.TOP));
         list = new ListView(context);
         list.setDivider(null);
+        list.setCacheColorHint(Color.TRANSPARENT);
+        list.setSelector(new ColorDrawable(Color.TRANSPARENT));
         list.setClipToPadding(false);
-        list.setPadding(0, dp(8), 0, dp(24));
+        list.setPadding(0, dp(44), 0, dp(18));
         list.setAdapter(adapter);
         LayoutParams content = new LayoutParams(-1, -1);
-        content.topMargin = dp(40);
         content.bottomMargin = dp(48);
         addView(list, content);
         list.setOnScrollListener(new AbsListView.OnScrollListener() {
@@ -51,39 +55,54 @@ public final class LyricsPanel extends FrameLayout {
             }
             @Override public void onScroll(AbsListView view, int first, int count, int total) { }
         });
-        message = text(15);
+        list.setOnItemClickListener((parent, row, index, id) -> {
+            RemoteLyrics value = lyrics;
+            String displayed = identity;
+            if (seekEnabled && value != null && index >= 0 && index < value.lines.size()
+                    && value.lines.get(index).time != null && lineAction != null) {
+                lineAction.seek(displayed, value.lines.get(index).time);
+            }
+        });
+        message = new TextView(context);
+        message.setTextSize(17);
+        message.setTextColor(context.getColor(R.color.text_secondary));
         message.setGravity(Gravity.CENTER);
-        message.setPadding(dp(20), dp(42), dp(20), dp(48));
+        message.setPadding(dp(20), dp(48), dp(20), dp(48));
         addView(message, new LayoutParams(-1, -1));
-        followButton = new Button(context);
-        followButton.setText(R.string.lyrics_current_line);
+        followButton = button(R.string.lyrics_current_line);
         followButton.setContentDescription(context.getString(R.string.lyrics_follow_description));
-        followButton.setMinHeight(dp(48));
-        followButton.setTextSize(12);
-        followButton.setAllCaps(false);
         addView(followButton, new LayoutParams(-2, dp(48), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
         followButton.setOnClickListener(view -> {
             following = true;
             followButton.setVisibility(INVISIBLE);
             scrollToCurrent();
         });
-        retryButton = new Button(context);
-        retryButton.setText(R.string.library_retry);
-        retryButton.setMinHeight(dp(48));
-        retryButton.setAllCaps(false);
+        retryButton = button(R.string.library_retry);
         addView(retryButton, new LayoutParams(-2, dp(48), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
-        showStatus("loading");
+        showStatus("waiting_for_service");
+    }
+
+    private Button button(int label) {
+        Button button = new Button(getContext());
+        button.setText(label); button.setMinHeight(dp(48)); button.setAllCaps(false);
+        button.setTextSize(12); return button;
     }
 
     void setRetryAction(Runnable action) { retryButton.setOnClickListener(view -> action.run()); }
+    void setLineAction(LineAction action) { lineAction = action; }
+    void setSeekEnabled(boolean value) {
+        if (seekEnabled == value) return;
+        seekEnabled = value; restyle(false);
+    }
+    void setPalette(ArtworkPalette palette) { activeColor = LyricsColors.active(palette); restyle(false); }
+    void onHostStop() { list.smoothScrollBy(0,0); restyle(false); }
 
     Bundle readingState(String identity) {
         if (lyrics == null || identity == null) return null;
         Bundle saved = new Bundle();
-        saved.putString("identity", identity);
-        saved.putBoolean("follow", following);
+        saved.putString("identity", identity); saved.putBoolean("follow", following);
         saved.putInt("first", list.getFirstVisiblePosition());
-        saved.putInt("top", list.getChildCount() == 0 ? 0 : list.getChildAt(0).getTop());
+        saved.putInt("top", list.getChildCount() == 0 ? 0 : list.getChildAt(0).getTop() - list.getPaddingTop());
         return saved;
     }
 
@@ -96,37 +115,26 @@ public final class LyricsPanel extends FrameLayout {
             if (lyrics == restored && (!following || !restored.synced)) list.setSelectionFromTop(
                     Math.max(0, Math.min(saved.getInt("first"), restored.lines.size() - 1)), saved.getInt("top"));
         });
+        else list.post(() -> { if (lyrics == restored && following) scrollToCurrent(); });
     }
 
     void showStatus(String status) {
-        lyrics = null;
-        currentLine = -1;
+        lyrics = null; identity = null; currentLine = -1;
         adapter.notifyDataSetChanged();
-        caption.setText("");
-        message.setText(statusText(status));
-        message.setVisibility(VISIBLE);
-        list.setVisibility(GONE);
-        followButton.setVisibility(INVISIBLE);
+        message.setText("waiting_for_service".equals(status) ? "" : getContext().getString(statusText(status)));
+        message.setVisibility(VISIBLE); list.setVisibility(GONE); followButton.setVisibility(INVISIBLE);
         retryButton.setVisibility("loading".equals(status) || "no_track".equals(status)
-                || "disconnected".equals(status) ? GONE : VISIBLE);
+                || "disconnected".equals(status) || "waiting_for_service".equals(status) ? GONE : VISIBLE);
     }
 
-    void show(RemoteLyrics value) {
+    void show(RemoteLyrics value, String displayedIdentity) {
+        if (lyrics == value && java.util.Objects.equals(identity, displayedIdentity)) return;
         if (!"ready".equals(value.status)) { showStatus(value.status); return; }
-        lyrics = value;
-        following = true;
-        currentLine = -1;
-        caption.setText(getContext().getString(value.synced ? R.string.lyrics_synced_caption
-                        : R.string.lyrics_plain_caption,
-                getContext().getString("sidecar_lrc".equals(value.source)
-                        ? R.string.lyrics_source_lrc : R.string.lyrics_source_flac)));
-        message.setVisibility(GONE);
-        list.setVisibility(VISIBLE);
-        followButton.setVisibility(INVISIBLE);
-        retryButton.setVisibility(GONE);
-        adapter.notifyDataSetChanged();
-        list.setSelection(0);
-        list.post(() -> position(position));
+        lyrics = value; identity = displayedIdentity; following = true; currentLine = -1;
+        message.setVisibility(GONE); list.setVisibility(VISIBLE);
+        followButton.setVisibility(INVISIBLE); retryButton.setVisibility(GONE);
+        adapter.notifyDataSetChanged(); list.setSelection(0);
+        list.post(() -> { if (lyrics == value) position(position); });
     }
 
     void position(long milliseconds) {
@@ -134,51 +142,54 @@ public final class LyricsPanel extends FrameLayout {
         if (lyrics == null) return;
         int next = lyrics.lineAt(milliseconds);
         if (next == currentLine) return;
-        int previous = currentLine;
         currentLine = next;
-        styleVisible(previous);
-        styleVisible(next);
+        restyle(true);
         if (following) scrollToCurrent();
     }
 
     private void scrollToCurrent() {
         if (currentLine < 0) return;
-        int top = Math.max(0, list.getHeight() / 3);
-        if (ArtworkTransitionFrameLayout.animationsEnabled()) {
-            list.smoothScrollToPositionFromTop(currentLine, top, 220);
-        } else list.setSelectionFromTop(currentLine, top);
+        int top = Math.max(dp(8), list.getHeight() / 4);
+        View active = list.getChildAt(currentLine - list.getFirstVisiblePosition());
+        if (active != null && active.getHeight() > list.getHeight() - top) top = dp(4);
+        top -= list.getPaddingTop();
+        if (ArtworkTransitionFrameLayout.animationsEnabled()) list.smoothScrollToPositionFromTop(currentLine, top, 320);
+        else list.setSelectionFromTop(currentLine, top);
     }
 
-    private void styleVisible(int index) {
-        View child = list.getChildAt(index - list.getFirstVisiblePosition());
-        if (child instanceof TextView && index >= 0) style((TextView) child, index, true);
+    private void restyle(boolean animate) {
+        for (int i = 0; i < list.getChildCount(); i++) {
+            View child = list.getChildAt(i);
+            if (child instanceof TextView) style((TextView) child, list.getFirstVisiblePosition() + i, animate);
+        }
     }
 
     private void style(TextView view, int index, boolean animate) {
         view.animate().cancel();
-        boolean active = index == currentLine;
-        view.setTextColor(getContext().getColor(active ? R.color.accent : R.color.text_primary));
-        view.setSelected(active);
-        float alpha = lyrics != null && lyrics.synced && !active ? .65f : 1f;
-        if (animate && ArtworkTransitionFrameLayout.animationsEnabled()) view.animate().alpha(alpha).setDuration(160);
-        else view.setAlpha(alpha);
-    }
-
-    private TextView text(int size) {
-        TextView view = new TextView(getContext());
-        view.setTextSize(size);
-        view.setTextColor(getContext().getColor(R.color.text_secondary));
-        return view;
+        boolean timed = lyrics != null && lyrics.synced;
+        boolean active = timed && index == currentLine;
+        boolean past = timed && currentLine >= 0 && index < currentLine;
+        view.setTextColor(active ? activeColor : timed ? past ? 0xff90969f : 0xffa7adb6 : 0xffc8cbd0);
+        view.setSelected(active); view.setActivated(active);
+        boolean actionable = seekEnabled && lyrics != null && lyrics.lines.get(index).time != null;
+        view.setEnabled(true);
+        view.setContentDescription(view.getText() + (actionable
+                ? ". " + getContext().getString(R.string.lyrics_seek_description) : ""));
+        float scale = timed && !active ? .76f : 1f;
+        float alpha = past ? .80f : 1f;
+        if (animate && ArtworkTransitionFrameLayout.animationsEnabled()) {
+            view.animate().scaleX(scale).scaleY(scale).alpha(alpha).setDuration(260);
+        } else { view.setScaleX(scale); view.setScaleY(scale); view.setAlpha(alpha); }
     }
 
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
-
     private int statusText(String status) {
         switch (status) {
             case "loading": return R.string.lyrics_loading;
             case "not_found": return R.string.lyrics_not_found;
             case "no_track": return R.string.lyrics_no_track;
             case "access_required": return R.string.lyrics_access_required;
+            case "encoding_required": return R.string.lyrics_encoding_required;
             case "unsupported": return R.string.lyrics_unsupported;
             case "server_unsupported": return R.string.lyrics_server_unsupported;
             case "disconnected": return R.string.lyrics_disconnected;
@@ -193,15 +204,19 @@ public final class LyricsPanel extends FrameLayout {
         @Override public int getCount() { return lyrics == null ? 0 : lyrics.lines.size(); }
         @Override public RemoteLyrics.Line getItem(int position) { return lyrics.lines.get(position); }
         @Override public long getItemId(int position) { return position; }
-        @Override public boolean isEnabled(int position) { return false; }
+        @Override public boolean areAllItemsEnabled() { return false; }
+        @Override public boolean isEnabled(int position) { return seekEnabled && getItem(position).time != null; }
         @Override public View getView(int position, View recycled, ViewGroup parent) {
-            TextView row = recycled instanceof TextView ? (TextView) recycled : text(17);
+            TextView row = recycled instanceof TextView ? (TextView) recycled : new TextView(getContext());
             row.setText(getItem(position).text);
-            row.setPadding(dp(18), dp(9), dp(18), dp(9));
-            row.setGravity(Gravity.CENTER);
-            row.setMinHeight(dp(40));
-            style(row, position, false);
-            return row;
+            row.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            row.setTextSize(lyrics.synced ? Math.max(24, Math.min(32, getResources().getConfiguration().screenWidthDp / 12f)) : 22);
+            row.setPadding(dp(14), dp(12), dp(14), dp(16));
+            row.setGravity(Gravity.CENTER); row.setMinHeight(dp(48));
+            row.setSingleLine(false); row.setMaxLines(Integer.MAX_VALUE); row.setEllipsize(null);
+            row.setOnClickListener(null); row.setOnLongClickListener(null);
+            row.setClickable(false); row.setLongClickable(false); row.setFocusable(false);
+            style(row, position, false); return row;
         }
     }
 }

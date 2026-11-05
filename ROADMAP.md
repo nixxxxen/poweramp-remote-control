@@ -156,12 +156,12 @@ These are planned changes, not behavior already present in Phone `0.8.0`.
 
 ### Lyrics — near-term feature
 
-The unreleased prototype on `codex/lyrics-prototype` now reads real SD-card LRC/FLAC `LYRICS`
-inside **Server**, tied to the current `trackRealId`, after the maintainer approved a read-only SAF
-music-folder grant. The Poweramp lyrics-plugin API supplies text to Poweramp; it is not a local-text
-readback API. [STATUS.md](STATUS.md#local-lyrics-prototype--unreleased-2026-11-04) records the evidence
-and remaining device matrix. Published versions are unchanged. The maintainer confirmed basic
-Phone operation; broader track coverage and the full manual matrix remain open.
+The original LRC/FLAC checkpoint `12ddcd8` on `codex/lyrics-prototype` has real Server-process and
+basic maintainer-confirmed Phone evidence. The 2026-11-05 completion now implements broader
+formats/encodings, new typography, service-owned prefetch/retention and timestamp-row seeking.
+[STATUS.md](STATUS.md#lyrics-completion--unreleased-2026-11-05) separates automated fixtures from
+actual device evidence and lists the remaining matrix. The maintainer confirmed ordinary operation
+of the expanded feature; this does not close the full matrix. Published versions are unchanged.
 
 - [x] Inspect public definitions, existing Server ownership, installed permissions, and limited
   real-file samples; distinguish shell access from app access.
@@ -174,18 +174,27 @@ Phone operation; broader track coverage and the full manual matrix remain open.
   explicit follow action and stale-response rejection using the shared playback-position model.
 - [ ] Complete the remaining storage-error and actual Phone matrix (timing, seek, recreation,
   screen-off, reconnect, artwork and unchanged controls).
-- [ ] Expand embedded formats and text encodings using a documented support matrix, parser/license
-  review and actual fixtures. ID3 USLT/SYLT, MP4 and Ogg are researched, not yet implemented.
-- [ ] Replace prototype typography with large, muted artwork-derived active lines and smoothly
+- [x] Expand embedded formats/encodings with a support/evidence matrix and bounded Java readers:
+  ID3v2.2/3/4 USLT/SYLT, MP4 ©lyr, Ogg Vorbis/Opus LYRICS, Unicode BOMs and guarded legacy choices.
+  Synthetic original fixtures pass; newly added real-file/encoding cases still need device checks.
+- [x] Replace prototype typography with large, muted artwork-derived active lines and smoothly
   receding smaller surrounding lines; remove the artwork square and technical source captions
   in text mode while preserving artwork mode and player controls.
-- [ ] Prefetch the confirmed current track independently of the visible screen. Retain ready text
+- [x] Prefetch the confirmed current track independently of the visible screen. Retain ready text
   in the existing Phone service across screen-off/rebind and seek through timestamped-row taps.
+- [ ] Finish lyrics presentation: brighter artwork-derived active color, a subtle unsynchronized
+  text notice, and no visible lyrics scrollbar.
+- [ ] Move the artwork/text toggle and Queue action into the lower player controls; give the
+  toggle the existing control family's retargetable morph. Queue opens upward from the bottom
+  and dismisses downward without changing the working tab-navigation transitions.
 
-The Java-only prototype supports strict UTF-8 LRC/plain text and FLAC `LYRICS`, not every format or
-arbitrary document provider. No mandatory cloud source, audio/tag writes, extra runtime, new
-dependency or unrelated Player/mini-player redesign is included. Format/access decisions and
-primary sources are in [PROJECT.md](PROJECT.md#local-lyrics-prototype--unreleased-2026-11-04).
+The feature remains local/read-only, using the same services/API v1/receipt-time anchor. New metadata
+and encoding libraries are Java-only with bounded I/O and included notices; no cloud source, all-files
+permission, audio/tag writes, native ABI, extra runtime or unrelated navigation redesign is included.
+MPEG-frame SYLT is plain text, not invented milliseconds. Additional containers/fields and
+ambiguous encoding handling must stay evidence-based, not inferred from Poweramp's decoder list.
+See [PROJECT.md](PROJECT.md#local-lyrics--unreleased-2026-11-05) for source/licensing choices,
+implementation and the complete format/encoding/synchronization/evidence matrix.
 
 ### Additional Queue control — essential, separate API investigation
 
