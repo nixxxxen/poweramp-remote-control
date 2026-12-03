@@ -166,7 +166,10 @@ See the [roadmap](ROADMAP.md) for planned work and explicit non-goals.
 
 ## Development
 
-The project uses Gradle Wrapper, JDK 17, and Android SDK 36. A full local verification run is:
+The project uses the Gradle Wrapper, JDK 21, and Android SDK 36. The wrapper selects a locally
+installed JDK 21 for the build daemon, independently of the shell's launcher JDK. In Android Studio
+you can also set Gradle JDK to JDK 21. The Android minimum remains API 26.
+A full local verification run is:
 
 ```shell
 ./gradlew clean \

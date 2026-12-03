@@ -13,6 +13,8 @@ final class LyricsResult {
     static final int MAX_TEXT_BYTES = 128 * 1024;
     static final int MAX_LINES = 1000;
     static final int MAX_LINE_CHARACTERS = 2048;
+    static final int MAX_SEGMENTS_PER_LINE = 256;
+    static final int MAX_SEGMENTS = 4096;
     static final long MAX_TIMESTAMP_MILLISECONDS = 24L * 60 * 60 * 1000;
 
     enum Status {
@@ -20,13 +22,31 @@ final class LyricsResult {
         TOO_LARGE, STALE_TRACK, PROVIDER_UNAVAILABLE, CANCELLED, ENCODING_REQUIRED
     }
 
+    static final class Segment {
+        final long time;
+        final int start;
+        final int end;
+
+        Segment(long time, int start, int end) {
+            this.time = time;
+            this.start = start;
+            this.end = end;
+        }
+    }
+
     static final class Line {
         final Long timeMilliseconds;
         final String text;
+        final List<Segment> segments;
 
         Line(Long timeMilliseconds, String text) {
+            this(timeMilliseconds, text, Collections.emptyList());
+        }
+
+        Line(Long timeMilliseconds, String text, List<Segment> segments) {
             this.timeMilliseconds = timeMilliseconds;
             this.text = text;
+            this.segments = Collections.unmodifiableList(new ArrayList<>(segments));
         }
     }
 
@@ -72,6 +92,13 @@ final class LyricsResult {
                 item.put("timeMilliseconds", line.timeMilliseconds == null
                         ? JSONObject.NULL : line.timeMilliseconds);
                 item.put("text", line.text);
+                if (!line.segments.isEmpty()) {
+                    JSONArray segments = new JSONArray();
+                    for (Segment segment : line.segments) {
+                        segments.put(new JSONArray().put(segment.time).put(segment.start).put(segment.end));
+                    }
+                    item.put("segments", segments);
+                }
                 content.put(item);
             }
             root.put("lines", content);

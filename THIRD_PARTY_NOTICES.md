@@ -41,14 +41,15 @@ The Server and Phone Client include the following direct runtime dependencies:
 - AndroidX Media3 Common, Session, Decoder, Container and Extractor 1.10.1;
 - mp4parser isoparser 1.9.56 (Server lyrics atom framing);
 - Gagravarr VorbisJava Core 0.8 (Server Ogg packet framing);
+- Accompanist Lyrics Core 0.5.1 (Server Enhanced LRC parsing);
 - JourneyApps ZXing Android Embedded 4.3.0;
 - ZXing Core 3.5.4.
 
 Their resolved runtime graphs also include AndroidX annotation, arch, collection, Compose runtime
 annotation, concurrent, core, ExifInterface, interpolator, lifecycle, media, Media3 datasource and
 database, NavigationEvent, ProfileInstaller, SavedState, Startup, Tracing, and
-VersionedParcelable components; Kotlin standard library 1.8.0 (Server) / 2.1.20 (Phone);
-kotlinx.coroutines 1.9.0; JetBrains annotations 13.0 (Server) / 23.0.0 (Phone); Guava 33.3.1-android
+VersionedParcelable components; Kotlin standard library 2.3.0 (Server) / 2.1.20 (Phone);
+kotlinx.serialization core/JSON 1.10.0 (Server); kotlinx.coroutines 1.9.0; JetBrains annotations 13.0 (Server) / 23.0.0 (Phone); Guava 33.3.1-android
 and failureaccess 1.0.2; and JSpecify 1.0.0.
 
 These components are licensed under the Apache License 2.0. The repository also distributes the
@@ -71,6 +72,10 @@ Project license sources:
   [`NOTICE`](licenses/mp4parser-NOTICE.txt) is retained with CoreMedia, castLabs, Sebastian Annies,
   Apache Software Foundation and Stanislav Vitvitskiy attributions. Its H.264 parsing code is
   MIT-licensed; the permission/warranty terms in the MIT section below apply to that portion too.
+- [Accompanist Lyrics Core](https://github.com/6xingyv/accompanist-lyrics-core) — Apache-2.0,
+  unmodified Maven artifact `com.mocharealm.accompanist:lyrics-core-jvm:0.5.1`.
+- [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization/tree/v1.10.0) — Apache-2.0.
+- [Kotlin standard library 2.3.0](https://github.com/JetBrains/kotlin/tree/v2.3.0/license) — upstream notices.
 - [VorbisJava](https://github.com/Gagravarr/VorbisJava) — Apache-2.0, unmodified Maven artifact
   `org.gagravarr:vorbis-java-core:0.8`.
 

@@ -1227,6 +1227,18 @@ Unanchored text becomes a non-highlighted preamble; interior plain blanks remain
 are trimmed. Malformed/unknown tags, including literal times over 24 hours, remain text rather
 than invented timing. Invalid encoding, excessive size or adjusted overflow is controlled failure.
 
+Timed LRC rows can also contain Enhanced LRC inline markers in angle brackets, or timestamp
+markers in square brackets within the row body. The Server delegates fragment timing to
+Accompanist Lyrics Core 0.5.1, then sends clean row text and an optional API v1 segments array:
+each entry is [startMilliseconds, startUTF16, endUTF16], with an exclusive end offset.
+Positive LRC offsets and repeated line timestamps shift segment times along with their row.
+Malformed, excessive, or ambiguous segment timing falls back to readable lines. Identical
+row times still merge using the ordinary LRC rule. The Phone ignores bad optional segment arrays,
+uses its existing extrapolated playback anchor, and updates only the visible active row when
+fragment boundaries change. The source clock remains second-granularity; line-tap seek is unchanged.
+Both APKs still target the same min/target/compile SDKs, but Gradle now needs JDK 21 to consume
+the official Accompanist JVM artifact.
+
 The 48 dp artwork/text toggle in the lower transport row cross-fades separate surfaces in the same flexible region. Its
 four text strokes continuously morph into an artwork frame/detail through the existing
 ControlMotionDrawables/MotionImageButton infrastructure. Rapid taps reverse the one animator from

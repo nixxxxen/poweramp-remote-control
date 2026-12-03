@@ -6,7 +6,6 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -50,7 +49,7 @@ final class LrcParser {
             }
         }
         List<LyricsResult.Line> untimed = new ArrayList<>();
-        TreeMap<Long, String> timed = new TreeMap<>();
+        TreeMap<Long, LyricsResult.Line> timed = new TreeMap<>();
         int generated = 0;
         for (String raw : rawLines) {
             if (raw.length() > LyricsResult.MAX_LINE_CHARACTERS) throw new TooLargeException();
@@ -72,7 +71,7 @@ final class LrcParser {
                     if (adjusted > LyricsResult.MAX_TIMESTAMP_MILLISECONDS) {
                         throw new IllegalArgumentException("Invalid adjusted timestamp");
                     }
-                    stamps.add(adjusted);
+                    stamps.add(milliseconds);
                     if (++generated > LyricsResult.MAX_LINES) throw new TooLargeException();
                 } else if (!INFO.matcher(tag).matches()) {
                     break;
@@ -82,13 +81,15 @@ final class LrcParser {
             if (stamps.isEmpty()) {
                 if (!body.isEmpty() || raw.isEmpty()) untimed.add(new LyricsResult.Line(null, body));
             } else {
+                EnhancedLrcLine inline = EnhancedLrcLine.parse(body, stamps.get(0));
                 for (Long stamp : stamps) {
-                    String previous = timed.get(stamp);
-                    String combined = previous == null ? body : previous + '\n' + body;
-                    if (combined.length() > LyricsResult.MAX_LINE_CHARACTERS) {
-                        throw new TooLargeException();
-                    }
-                    timed.put(stamp, combined);
+                    long adjusted = Math.max(0, stamp - offset);
+                    LyricsResult.Line previous = timed.get(adjusted);
+                    String combined = previous == null ? inline.text() : previous.text + '\n' + inline.text();
+                    if (combined.length() > LyricsResult.MAX_LINE_CHARACTERS) throw new TooLargeException();
+                    timed.put(adjusted, new LyricsResult.Line(adjusted, combined, previous == null
+                            ? inline.shiftedSegments(stamp - stamps.get(0) - offset, adjusted)
+                            : java.util.Collections.emptyList()));
                 }
             }
         }
@@ -98,8 +99,14 @@ final class LrcParser {
             untimed.remove(untimed.size() - 1);
         }
         List<LyricsResult.Line> result = new ArrayList<>(untimed);
-        for (Map.Entry<Long, String> entry : timed.entrySet()) {
-            result.add(new LyricsResult.Line(entry.getKey(), entry.getValue()));
+        int segmentCount = 0;
+        for (LyricsResult.Line line : timed.values()) {
+            if (segmentCount + line.segments.size() <= LyricsResult.MAX_SEGMENTS) {
+                result.add(line);
+                segmentCount += line.segments.size();
+            } else {
+                result.add(new LyricsResult.Line(line.timeMilliseconds, line.text));
+            }
         }
         if (result.size() > LyricsResult.MAX_LINES) throw new TooLargeException();
         int outputBytes = 0;

@@ -241,9 +241,9 @@ For every new capability:
 
 ## Verification
 
-Use the persistent local JDK 17 and Android SDK Platform 36 / Build Tools 36.0.0. Agent shells
-should obtain `JAVA_HOME` and `ANDROID_HOME` from shell startup, while the ignored
-`local.properties` supplies `sdk.dir`; verify these before downloading any temporary toolchain.
+Use the persistent local JDK 21 and Android SDK Platform 36 / Build Tools 36.0.0. The project's
+daemon criteria select JDK 21 independently of the launcher. Use the existing SDK through
+`ANDROID_HOME` or `sdk.dir` in ignored `local.properties` before downloading tools.
 
 For meaningful changes:
 

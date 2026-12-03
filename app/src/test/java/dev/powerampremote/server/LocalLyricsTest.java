@@ -60,6 +60,42 @@ public class LocalLyricsTest {
         assertThrows(LrcParser.TooLargeException.class, () -> LrcParser.parse(stamps));
     }
 
+    @Test public void flacEnhancedLrcProducesCleanLineAndOptionalSegments() throws Exception {
+        byte[] fixture = flac("LYRICS=[00:03.00]<00:03.00>Пу<00:03.25>ть 🌙 <00:03.625>домой<00:04.00>");
+        String tag = FlacLyricsReader.read(new ByteArrayInputStream(fixture));
+        LyricsResult result = new LyricsResult(41, LyricsResult.Status.READY, "embedded_flac", LrcParser.parse(tag));
+        JSONObject row = new JSONObject(result.toJson()).getJSONArray("lines").getJSONObject(0);
+        assertEquals("Путь 🌙 домой", row.getString("text"));
+        assertEquals(3000, row.getLong("timeMilliseconds"));
+        assertEquals("[[3000,0,2],[3250,2,8],[3625,8,13]]", row.getJSONArray("segments").toString());
+    }
+
+    @Test public void enhancedLrcPreservesOffsetsRepeatedRowsAndPlainLrc() {
+        List<LyricsResult.Line> lines = LrcParser.parse("[offset:+250]\n"
+                + "[00:02.00][00:06.00]<00:02.10>Mo<00:02.42>tion\n"
+                + "[00:08.00]Literal [annotation] and <3");
+        assertEquals(3, lines.size());
+        assertEquals("Motion", lines.get(0).text);
+        assertEquals(Long.valueOf(1750), lines.get(0).timeMilliseconds);
+        assertEquals(1850, lines.get(0).segments.get(0).time);
+        assertEquals(6170, lines.get(1).segments.get(1).time);
+        assertEquals("Literal [annotation] and <3", lines.get(2).text);
+        assertTrue(lines.get(2).segments.isEmpty());
+    }
+
+    @Test public void squareAndInvalidInlineTimingRemainReadable() {
+        List<LyricsResult.Line> lines = LrcParser.parse("[00:01.00]Prefix [00:01.25]in[00:01.5]line\n"
+                + "[00:02.00]<00:03.25>Broken <00:03.00>order\n"
+                + "[00:05.00]<00:05.00>First\n[00:05.00]<00:05.10>Second");
+        assertEquals("Prefix inline", lines.get(0).text);
+        assertEquals(1250, lines.get(0).segments.get(0).time);
+        assertEquals(7, lines.get(0).segments.get(0).start);
+        assertEquals("Broken order", lines.get(1).text);
+        assertTrue(lines.get(1).segments.isEmpty());
+        assertEquals("First\nSecond", lines.get(2).text);
+        assertTrue(lines.get(2).segments.isEmpty());
+    }
+
     @Test public void exactPathBoundariesUnicodeAndOccurrenceRevalidation() {
         LyricsPath path = LyricsPath.parse("04EF-1111/Music/Sān-Z/Test.flac");
         assertNotNull(path);

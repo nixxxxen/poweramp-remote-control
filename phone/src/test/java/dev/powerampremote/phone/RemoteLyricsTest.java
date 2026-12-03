@@ -51,6 +51,33 @@ public class RemoteLyricsTest {
                 .positionMillisecondsAt(100_000)));
     }
 
+    @Test public void optionalTimedSegmentsUseSharedClockAndSupportBackwardSeek() {
+        RemoteLyrics.Line line = enhanced("[[1100,0,6],[1300,6,15],[1500,15,19]]");
+        assertEquals("First original line", line.text);
+        assertEquals(-1, line.segmentAt(1099));
+        assertEquals(0, line.segmentAt(1100));
+        assertEquals(1, line.segmentAt(1499));
+        assertEquals(2, line.segmentAt(1500));
+        assertEquals(0, line.segmentAt(1200));
+    }
+
+    @Test public void malformedOptionalSegmentsDoNotReplaceReadableLine() {
+        for (String invalid : new String[]{"[[900,0,1]]", "[[1100,0,20]]", "[[1100,1,1]]",
+                "[[1100,0,5],[1200,4,10]]", "[[1100.1,0,1]]", "[[1200,0,5],[1100,5,10]]", "{}"}) {
+            RemoteLyrics.Line line = enhanced(invalid);
+            assertTrue(invalid, line.segments.isEmpty());
+            assertEquals("First original line", line.text);
+        }
+        String unicode = SYNCED.replace("First original line", "🌙 moon")
+                .replace("1000}", "1000,\"segments\":[[1100,1,2]]}");
+        assertTrue(RemoteLyrics.parse(unicode, 41).lines.get(1).segments.isEmpty());
+    }
+
+    private static RemoteLyrics.Line enhanced(String optional) {
+        return RemoteLyrics.parse(SYNCED.replace("1000}", "1000,\"segments\":" + optional + "}"), 41)
+                .lines.get(1);
+    }
+
     @Test public void rejectsWrongIdentityFractionalOrUnorderedTimestamps() {
         assertThrows(IllegalArgumentException.class, () -> RemoteLyrics.parse(SYNCED, 42));
         assertThrows(IllegalArgumentException.class, () -> RemoteLyrics.parse(SYNCED.replace("1000}", "1000.5}"), 41));

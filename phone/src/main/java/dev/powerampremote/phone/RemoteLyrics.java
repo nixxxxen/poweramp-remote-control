@@ -10,10 +10,36 @@ import java.util.List;
 
 /** Bounded text and timing contract; no filesystem location is consumed by Phone. */
 final class RemoteLyrics {
+    static final class Segment {
+        final long time;
+        final int start;
+        final int end;
+
+        Segment(long time, int start, int end) { this.time = time; this.start = start; this.end = end; }
+    }
+
     static final class Line {
         final Long time;
         final String text;
-        Line(Long time, String text) { this.time = time; this.text = text; }
+        final List<Segment> segments;
+
+        Line(Long time, String text) { this(time, text, Collections.emptyList()); }
+
+        Line(Long time, String text, List<Segment> segments) {
+            this.time = time;
+            this.text = text;
+            this.segments = Collections.unmodifiableList(segments);
+        }
+
+        int segmentAt(long position) {
+            int low = 0, high = segments.size() - 1;
+            while (low <= high) {
+                int middle = (low + high) >>> 1;
+                if (segments.get(middle).time <= position) low = middle + 1;
+                else high = middle - 1;
+            }
+            return high;
+        }
     }
     final long realId;
     final String status;
@@ -55,7 +81,7 @@ final class RemoteLyrics {
             if (content.length() == 0 || content.length() > 1000) throw new IllegalArgumentException("Invalid lyrics size");
             List<Line> lines = new ArrayList<>();
             long previous = -1;
-            int bytes = 0;
+            int bytes = 0, segmentCount = 0;
             for (int i = 0; i < content.length(); i++) {
                 JSONObject item = content.getJSONObject(i);
                 String text = item.getString("text");
@@ -72,13 +98,47 @@ final class RemoteLyrics {
                     }
                     previous = time;
                 } else if (previous >= 0) throw new IllegalArgumentException("Invalid lyrics order");
-                lines.add(new Line(time, text));
+                List<Segment> segments = parseSegments(item.optJSONArray("segments"), time, text,
+                        Math.min(256, 4096 - segmentCount));
+                segmentCount += segments.size();
+                lines.add(new Line(time, text, segments));
             }
             if (synced && previous < 0) throw new IllegalArgumentException("Missing lyrics timestamps");
             return new RemoteLyrics(expectedId, status, source, synced, lines);
         } catch (JSONException exception) {
             throw new IllegalArgumentException("Invalid lyrics response");
         }
+    }
+
+    // Word timing is optional in v1. A bad optional field must not discard readable line lyrics.
+    private static List<Segment> parseSegments(JSONArray values, Long lineTime, String text, int limit) {
+        if (lineTime == null || values == null || values.length() == 0 || values.length() > limit) {
+            return Collections.emptyList();
+        }
+        List<Segment> result = new ArrayList<>(values.length());
+        long previousTime = lineTime;
+        int previousEnd = 0;
+        for (int i = 0; i < values.length(); i++) {
+            JSONArray entry = values.optJSONArray(i);
+            if (entry == null || entry.length() != 3) return Collections.emptyList();
+            long time = exactInteger(entry.opt(0)), start = exactInteger(entry.opt(1)), end = exactInteger(entry.opt(2));
+            if (time < previousTime || time > 86_400_000 || start < previousEnd || end <= start
+                    || end > text.length() || !textBoundary(text, (int) start) || !textBoundary(text, (int) end)) {
+                return Collections.emptyList();
+            }
+            result.add(new Segment(time, (int) start, (int) end));
+            previousTime = time;
+            previousEnd = (int) end;
+        }
+        return result;
+    }
+
+    private static boolean textBoundary(String text, int i) {
+        return i == 0 || i == text.length() || !Character.isSurrogatePair(text.charAt(i - 1), text.charAt(i));
+    }
+
+    private static long exactInteger(Object value) {
+        return value instanceof Integer || value instanceof Long ? ((Number) value).longValue() : -1;
     }
 
     int lineAt(long positionMilliseconds) {

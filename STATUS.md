@@ -16,6 +16,32 @@ SHA-256 digests match the verified local bundle below. Phone includes the connec
 Server is the exact previously published `0.11.0` binary. Earlier Library/Queue signed validation
 is retained separately as historical evidence.
 
+## Enhanced LRC / JDK 21 — unreleased (2026-12-03)
+
+On top of the Phone presentation checkpoint 1ace081. The Server now strips valid inline Enhanced
+LRC markers and parses fragment time through the official Accompanist Lyrics Core 0.5.1 JVM artifact.
+Plain and ordinary LRC remain on the existing path. Optional, bounded segment offsets preserve
+compatibility with the old API v1 Phone parser. The Phone highlights elapsed fragments in the active
+row on the same extrapolated playback clock; it does not add a timer, controller, or service. Invalid
+optional timing falls back to readable lines. No change to pairing, storage access, media playback,
+Queue UI, SDK settings, application IDs, or version codes.
+
+Gradle's project daemon selects JDK 21 because the official artifact is compiled for Java 21.
+On this Mac, JDK 21.0.13 was installed alongside JDK 17; the Android toolchain did not change.
+Verification: clean combined debug run, 101 tasks executed, Server 172 tests / 33 suites and Phone
+258 tests / 54 suites, no failures or skips. Lint: zero errors, 6 Server and 27 Phone warnings.
+Original fixtures cover embedded FLAC Enhanced LRC, Unicode, duplicate stamps, signed offsets,
+square-bracket inline timing, bad optional timing, and backward seeks; no commercial lyrics are stored.
+
+Both debug APKs have the existing permanent update certificate and pass v2 signature and 16 KiB
+ZIP-alignment checks. Outputs remain app/build/outputs/apk/debug/app-debug.apk and
+phone/build/outputs/apk/debug/phone-debug.apk. The package/version/minSdk/targetSdk metadata matches
+the previous debug checkpoint. No release build or upload was made.
+
+Device verification is still open: update both debug APKs together over the matching signed
+baseline, without uninstalling; verify the Mornye-edited Sān-Z track and ordinary lyrics on the
+player/phone, including pause and seek. The exact embedded tag on that track was not obtained.
+
 ## Lyrics / Player presentation — unreleased (2026-11-05)
 
 Branch `codex/lyrics-prototype`, base `ae0a41a`. Phone UI only; Server/API, format readers,
