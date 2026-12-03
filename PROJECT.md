@@ -1231,11 +1231,16 @@ Timed LRC rows can also contain Enhanced LRC inline markers in angle brackets, o
 markers in square brackets within the row body. The Server delegates fragment timing to
 Accompanist Lyrics Core 0.5.1, then sends clean row text and an optional API v1 segments array:
 each entry is [startMilliseconds, startUTF16, endUTF16], with an exclusive end offset.
-Positive LRC offsets and repeated line timestamps shift segment times along with their row.
-Malformed, excessive, or ambiguous segment timing falls back to readable lines. Identical
-row times still merge using the ordinary LRC rule. The Phone ignores bad optional segment arrays,
-uses its existing extrapolated playback anchor, and updates only the visible active row when
-fragment boundaries change. The source clock remains second-granularity; line-tap seek is unchanged.
+An optional segmentEndsMilliseconds array preserves explicit fragment ends without changing the
+segment tuple understood by earlier clients. Positive LRC offsets and repeated line timestamps
+shift starts and ends along with their row. A bounded fallback covers a final fragment without
+an explicit end. Speaker prefixes v1: and v2: are removed on timed rows; only explicit [bg:…]
+is presented as smaller backing text through the optional backingText field. It attaches to
+the preceding primary row or its inline primary row and does not create its own karaoke clock.
+Malformed or excessive timing falls back to readable lines. Identical row times still merge.
+The Phone uses its existing extrapolated playback anchor and clips the active text across the
+timed fragment instead of changing text/layout on every tick. Reduced motion keeps a discrete
+highlight. The source clock remains second-granularity; line-tap seek is unchanged.
 Both APKs still target the same min/target/compile SDKs, but Gradle now needs JDK 21 to consume
 the official Accompanist JVM artifact.
 

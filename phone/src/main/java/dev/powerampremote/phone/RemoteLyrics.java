@@ -12,22 +12,31 @@ import java.util.List;
 final class RemoteLyrics {
     static final class Segment {
         final long time;
+        final long until;
         final int start;
         final int end;
 
-        Segment(long time, int start, int end) { this.time = time; this.start = start; this.end = end; }
+        Segment(long time, long until, int start, int end) {
+            this.time = time; this.until = until; this.start = start; this.end = end;
+        }
     }
 
     static final class Line {
         final Long time;
         final String text;
+        final String backing;
         final List<Segment> segments;
 
         Line(Long time, String text) { this(time, text, Collections.emptyList()); }
 
         Line(Long time, String text, List<Segment> segments) {
+            this(time, text, segments, "");
+        }
+
+        Line(Long time, String text, List<Segment> segments, String backing) {
             this.time = time;
             this.text = text;
+            this.backing = backing;
             this.segments = Collections.unmodifiableList(segments);
         }
 
@@ -40,6 +49,18 @@ final class RemoteLyrics {
             }
             return high;
         }
+        float segmentProgress(int index, long position, long nextLine, boolean animate) {
+            if (index < 0 || index >= segments.size()) return 0f;
+            if (!animate) return 1f;
+            Segment segment = segments.get(index);
+            long nextStart = index + 1 < segments.size() ? segments.get(index + 1).time : nextLine;
+            long end = segment.until > segment.time ? segment.until
+                    : index + 1 < segments.size() ? nextStart : segment.time + 350;
+            if (nextStart > segment.time) end = Math.min(end, nextStart);
+            return end <= segment.time ? 1f
+                    : Math.min(1f, Math.max(0f, (float) (position - segment.time) / (end - segment.time)));
+        }
+
     }
     final long realId;
     final String status;
@@ -98,10 +119,17 @@ final class RemoteLyrics {
                     }
                     previous = time;
                 } else if (previous >= 0) throw new IllegalArgumentException("Invalid lyrics order");
-                List<Segment> segments = parseSegments(item.optJSONArray("segments"), time, text,
+                Object optionalBacking = item.opt("backingText");
+                String backing = time != null && optionalBacking instanceof String value && value.length() <= 2048
+                        ? value : "";
+                int backingBytes = backing.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+                if (bytes + backingBytes > 128 * 1024) backing = "";
+                else bytes += backingBytes;
+                List<Segment> segments = parseSegments(item.optJSONArray("segments"),
+                        item.optJSONArray("segmentEndsMilliseconds"), time, text,
                         Math.min(256, 4096 - segmentCount));
                 segmentCount += segments.size();
-                lines.add(new Line(time, text, segments));
+                lines.add(new Line(time, text, segments, backing));
             }
             if (synced && previous < 0) throw new IllegalArgumentException("Missing lyrics timestamps");
             return new RemoteLyrics(expectedId, status, source, synced, lines);
@@ -111,7 +139,7 @@ final class RemoteLyrics {
     }
 
     // Word timing is optional in v1. A bad optional field must not discard readable line lyrics.
-    private static List<Segment> parseSegments(JSONArray values, Long lineTime, String text, int limit) {
+    private static List<Segment> parseSegments(JSONArray values, JSONArray ends, Long lineTime, String text, int limit) {
         if (lineTime == null || values == null || values.length() == 0 || values.length() > limit) {
             return Collections.emptyList();
         }
@@ -126,7 +154,9 @@ final class RemoteLyrics {
                     || end > text.length() || !textBoundary(text, (int) start) || !textBoundary(text, (int) end)) {
                 return Collections.emptyList();
             }
-            result.add(new Segment(time, (int) start, (int) end));
+            long until = ends != null && ends.length() == values.length() ? exactInteger(ends.opt(i)) : -1;
+            if (until <= time || until > 86_400_000) until = time;
+            result.add(new Segment(time, until, (int) start, (int) end));
             previousTime = time;
             previousEnd = (int) end;
         }

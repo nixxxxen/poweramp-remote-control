@@ -78,6 +78,21 @@ public class RemoteLyricsTest {
                 .lines.get(1);
     }
 
+    @Test public void explicitEndControlsFractionAndOlderServerGetsBoundedFallback() {
+        String rich = SYNCED.replace("1000}", "1000,\"segments\":[[1100,0,6],[1500,6,19]],"
+                + "\"segmentEndsMilliseconds\":[1300,1900],\"backingText\":\"Echo\"}");
+        RemoteLyrics.Line line = RemoteLyrics.parse(rich, 41).lines.get(1);
+        assertEquals("Echo", line.backing);
+        assertEquals(0.5f, line.segmentProgress(0, 1200, 3500, true), .001f);
+        assertEquals(1f, line.segmentProgress(0, 1400, 3500, true), .001f);
+        assertEquals(.5f, line.segmentProgress(1, 1700, 3500, true), .001f);
+        assertEquals(1f, line.segmentProgress(1, 1500, 3500, false), .001f);
+        assertEquals(0f, line.segmentProgress(-1, 1000, 3500, true), .001f);
+        RemoteLyrics.Line old = enhanced("[[1100,0,6],[1500,6,19]]");
+        assertEquals(.5f, old.segmentProgress(0, 1300, 3500, true), .001f);
+        assertEquals(.5f, old.segmentProgress(1, 1675, 3500, true), .001f);
+    }
+
     @Test public void rejectsWrongIdentityFractionalOrUnorderedTimestamps() {
         assertThrows(IllegalArgumentException.class, () -> RemoteLyrics.parse(SYNCED, 42));
         assertThrows(IllegalArgumentException.class, () -> RemoteLyrics.parse(SYNCED.replace("1000}", "1000.5}"), 41));

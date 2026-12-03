@@ -96,6 +96,34 @@ public class LocalLyricsTest {
         assertTrue(lines.get(2).segments.isEmpty());
     }
 
+    @Test public void stripsOnlyTimedVoiceLabelsAndAttachesExplicitBacking() throws Exception {
+        List<LyricsResult.Line> lines = LrcParser.parse("v1: a literal preamble\n"
+                + "[00:02.00]v1:<00:02.00>Main<00:02.50>\n"
+                + "[bg:(<00:02.10>Echo<00:02.45>)]\n"
+                + "v2: [00:03.00]<00:03.00>Reply<00:03.40> [bg:<00:03.10>Again]\n"
+                + "[00:04.00]Another row");
+        assertEquals(4, lines.size());
+        assertEquals("v1: a literal preamble", lines.get(0).text);
+        assertEquals("Main", lines.get(1).text);
+        assertEquals("Echo", lines.get(1).backing);
+        assertEquals(2500, lines.get(1).segments.get(0).until);
+        assertEquals("Reply", lines.get(2).text);
+        assertEquals("Again", lines.get(2).backing);
+        assertEquals("", lines.get(3).backing);
+        JSONObject row = new JSONObject(new LyricsResult(41, LyricsResult.Status.READY,
+                "embedded_flac", lines).toJson()).getJSONArray("lines").getJSONObject(1);
+        assertEquals("Echo", row.getString("backingText"));
+        assertEquals(2500, row.getJSONArray("segmentEndsMilliseconds").getLong(0));
+    }
+
+    @Test public void skipsOrphanBackingAndKeepsBothMainVoices() {
+        List<LyricsResult.Line> lines = LrcParser.parse("[bg:<00:01.00>orphan]\n"
+                + "[00:02.00]v1: Rose\n[00:02.00]v2: Cobalt\n[00:03.00]Plain");
+        assertEquals(2, lines.size());
+        assertEquals("Rose\nCobalt", lines.get(0).text);
+        assertEquals("", lines.get(0).backing);
+    }
+
     @Test public void exactPathBoundariesUnicodeAndOccurrenceRevalidation() {
         LyricsPath path = LyricsPath.parse("04EF-1111/Music/Sān-Z/Test.flac");
         assertNotNull(path);

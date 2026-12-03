@@ -16,6 +16,21 @@ SHA-256 digests match the verified local bundle below. Phone includes the connec
 Server is the exact previously published `0.11.0` binary. Earlier Library/Queue signed validation
 is retained separately as historical evidence.
 
+## Karaoke fill and vocal labels — unreleased (2026-12-03)
+
+On top of de79dc2 (basic word timing verified by the maintainer). Implemented progressive fill
+inside timed fragments, respecting reduced motion; removed v1:/v2: labels, with explicitly tagged
+backing text shown smaller below the primary row. The Phone still uses its existing shared
+playback clock. The Server sends optional backing text and end times without changing v1 segment
+tuples. The earlier post-change device report is not evidence for the new visual rendering.
+
+Both debug APKs build, pass v2 signature and 16 KiB alignment checks with the existing update
+certificate, and keep their versions, application IDs and SDKs. Server 174 / Phone 259 JVM
+tests pass; lint reports zero errors (6 Server / 27 Phone warnings). An additional parser smoke test
+converted public LRCLIB Lyricsfile record 40044167 timing to Enhanced LRC with placeholder words:
+all 63 rows retained fragment timing with no visible markers. No commercial lyrics were copied
+to the repository. The exact Mornye tag and on-device animation still need verification.
+
 ## Enhanced LRC / JDK 21 — unreleased (2026-12-03)
 
 On top of the Phone presentation checkpoint 1ace081. The Server now strips valid inline Enhanced

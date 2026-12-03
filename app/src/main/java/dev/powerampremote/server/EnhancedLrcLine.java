@@ -28,7 +28,12 @@ final class EnhancedLrcLine {
     private static final Pattern ANGLE = Pattern.compile("<(" + CLOCK + ")>");
     private static final Pattern SQUARE = Pattern.compile("\\[(" + CLOCK + ")\\]");
 
+    private static final Pattern VOICE = Pattern.compile("^\\s*v[12]\\s*:\\s*", Pattern.CASE_INSENSITIVE);
+
+    static String stripVoice(String body) { return VOICE.matcher(body).replaceFirst(""); }
+
     static EnhancedLrcLine parse(String body, long lineStart) {
+        body = stripVoice(body);
         Matcher marks = ANGLE.matcher(body);
         if (!marks.find()) {
             marks = SQUARE.matcher(body);
@@ -69,7 +74,8 @@ final class EnhancedLrcLine {
                 if (time < lastTime || time < lineStart || time > LyricsResult.MAX_TIMESTAMP_MILLISECONDS
                         || !text.startsWith(part, cursor)) return new EnhancedLrcLine(text, Collections.emptyList());
                 int end = cursor + part.length();
-                if (!part.trim().isEmpty()) segments.add(new LyricsResult.Segment(time, cursor, end));
+                if (!part.trim().isEmpty()) segments.add(new LyricsResult.Segment(time, Math.min(LyricsResult.MAX_TIMESTAMP_MILLISECONDS,
+                        syllable.getEnd()), cursor, end));
                 cursor = end;
                 lastTime = time;
             }
@@ -87,7 +93,9 @@ final class EnhancedLrcLine {
         for (LyricsResult.Segment segment : segments) {
             long time = Math.max(0, segment.time + shift);
             if (time < lineStart || time > LyricsResult.MAX_TIMESTAMP_MILLISECONDS) return Collections.emptyList();
-            result.add(new LyricsResult.Segment(time, segment.start, segment.end));
+            result.add(new LyricsResult.Segment(time,
+                    Math.max(time, Math.min(LyricsResult.MAX_TIMESTAMP_MILLISECONDS, segment.until + shift)),
+                    segment.start, segment.end));
         }
         return result;
     }

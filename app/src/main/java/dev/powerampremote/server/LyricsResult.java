@@ -24,11 +24,13 @@ final class LyricsResult {
 
     static final class Segment {
         final long time;
+        final long until;
         final int start;
         final int end;
 
-        Segment(long time, int start, int end) {
+        Segment(long time, long until, int start, int end) {
             this.time = time;
+            this.until = until;
             this.start = start;
             this.end = end;
         }
@@ -37,6 +39,7 @@ final class LyricsResult {
     static final class Line {
         final Long timeMilliseconds;
         final String text;
+        final String backing;
         final List<Segment> segments;
 
         Line(Long timeMilliseconds, String text) {
@@ -44,8 +47,13 @@ final class LyricsResult {
         }
 
         Line(Long timeMilliseconds, String text, List<Segment> segments) {
+            this(timeMilliseconds, text, segments, "");
+        }
+
+        Line(Long timeMilliseconds, String text, List<Segment> segments, String backing) {
             this.timeMilliseconds = timeMilliseconds;
             this.text = text;
+            this.backing = backing;
             this.segments = Collections.unmodifiableList(new ArrayList<>(segments));
         }
     }
@@ -60,8 +68,9 @@ final class LyricsResult {
         if (lines.size() > MAX_LINES) throw new LrcParser.TooLargeException();
         int bytes = 0;
         for (Line line : lines) {
-            bytes += line.text.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
-            if (line.text.length() > MAX_LINE_CHARACTERS || bytes > MAX_TEXT_BYTES) throw new LrcParser.TooLargeException();
+            bytes += line.text.getBytes(java.nio.charset.StandardCharsets.UTF_8).length
+                    + line.backing.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+            if (line.text.length() > MAX_LINE_CHARACTERS || line.backing.length() > MAX_LINE_CHARACTERS || bytes > MAX_TEXT_BYTES) throw new LrcParser.TooLargeException();
         }
         this.trackRealId = id;
         this.status = status;
@@ -92,12 +101,16 @@ final class LyricsResult {
                 item.put("timeMilliseconds", line.timeMilliseconds == null
                         ? JSONObject.NULL : line.timeMilliseconds);
                 item.put("text", line.text);
+                if (!line.backing.isEmpty()) item.put("backingText", line.backing);
                 if (!line.segments.isEmpty()) {
                     JSONArray segments = new JSONArray();
+                    JSONArray ends = new JSONArray();
                     for (Segment segment : line.segments) {
                         segments.put(new JSONArray().put(segment.time).put(segment.start).put(segment.end));
+                        ends.put(segment.until);
                     }
                     item.put("segments", segments);
+                    item.put("segmentEndsMilliseconds", ends);
                 }
                 content.put(item);
             }

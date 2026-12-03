@@ -18,6 +18,8 @@ final class LrcParser {
     private static final Pattern OFFSET = Pattern.compile("\\[offset:([+-]?\\d{1,8})\\]",
             Pattern.CASE_INSENSITIVE);
 
+    private static final Pattern BACKGROUND = Pattern.compile("\\[bg:", Pattern.CASE_INSENSITIVE);
+
     static List<LyricsResult.Line> parse(byte[] bytes) {
         if (bytes.length > LyricsResult.MAX_TEXT_BYTES) throw new TooLargeException();
         final String text;
@@ -51,10 +53,15 @@ final class LrcParser {
         List<LyricsResult.Line> untimed = new ArrayList<>();
         TreeMap<Long, LyricsResult.Line> timed = new TreeMap<>();
         int generated = 0;
+        List<Long> lastRowTimes = java.util.Collections.emptyList();
         for (String raw : rawLines) {
             if (raw.length() > LyricsResult.MAX_LINE_CHARACTERS) throw new TooLargeException();
             List<Long> stamps = new ArrayList<>();
             String body = raw;
+            String leadingVoice = EnhancedLrcLine.stripVoice(raw);
+            int firstClose = leadingVoice.indexOf(']');
+            if (leadingVoice.startsWith("[") && firstClose > 1
+                    && TIME.matcher(leadingVoice.substring(1, firstClose)).matches()) body = leadingVoice;
             while (body.startsWith("[")) {
                 int end = body.indexOf(']');
                 if (end < 0) break;
@@ -78,9 +85,29 @@ final class LrcParser {
                 }
                 body = body.substring(end + 1);
             }
+            String backing = "";
+            String timedBody = EnhancedLrcLine.stripVoice(body).trim();
+            Matcher backgroundTag = BACKGROUND.matcher(timedBody);
+            int background = backgroundTag.find() ? backgroundTag.start() : -1;
+            if (background >= 0 && timedBody.endsWith("]")
+                    && (background == 0 || !stamps.isEmpty())) {
+                String tagged = timedBody.substring(background + 4, timedBody.length() - 1).trim();
+                if (tagged.startsWith("(") && tagged.endsWith(")")) tagged = tagged.substring(1, tagged.length() - 1);
+                backing = EnhancedLrcLine.parse(tagged, 0).text().trim();
+                if (background == 0) {
+                    for (Long lastTime : lastRowTimes) {
+                        LyricsResult.Line row = timed.get(lastTime);
+                        if (!row.text.isEmpty()) timed.put(lastTime, new LyricsResult.Line(row.timeMilliseconds,
+                                row.text, row.segments, appendBacking(row.backing, backing)));
+                    }
+                    continue;
+                }
+                body = timedBody.substring(0, background).trim();
+            }
             if (stamps.isEmpty()) {
                 if (!body.isEmpty() || raw.isEmpty()) untimed.add(new LyricsResult.Line(null, body));
             } else {
+                lastRowTimes = new ArrayList<>();
                 EnhancedLrcLine inline = EnhancedLrcLine.parse(body, stamps.get(0));
                 for (Long stamp : stamps) {
                     long adjusted = Math.max(0, stamp - offset);
@@ -89,7 +116,9 @@ final class LrcParser {
                     if (combined.length() > LyricsResult.MAX_LINE_CHARACTERS) throw new TooLargeException();
                     timed.put(adjusted, new LyricsResult.Line(adjusted, combined, previous == null
                             ? inline.shiftedSegments(stamp - stamps.get(0) - offset, adjusted)
-                            : java.util.Collections.emptyList()));
+                            : java.util.Collections.emptyList(),
+                            previous == null ? backing : appendBacking(previous.backing, backing)));
+                    lastRowTimes.add(adjusted);
                 }
             }
         }
@@ -105,16 +134,24 @@ final class LrcParser {
                 result.add(line);
                 segmentCount += line.segments.size();
             } else {
-                result.add(new LyricsResult.Line(line.timeMilliseconds, line.text));
+                result.add(new LyricsResult.Line(line.timeMilliseconds, line.text, java.util.Collections.emptyList(), line.backing));
             }
         }
         if (result.size() > LyricsResult.MAX_LINES) throw new TooLargeException();
         int outputBytes = 0;
         for (LyricsResult.Line line : result) {
-            outputBytes += line.text.getBytes(StandardCharsets.UTF_8).length;
+            outputBytes += line.text.getBytes(StandardCharsets.UTF_8).length
+                    + line.backing.getBytes(StandardCharsets.UTF_8).length;
             if (outputBytes > LyricsResult.MAX_TEXT_BYTES) throw new TooLargeException();
         }
         return result;
+    }
+
+    private static String appendBacking(String previous, String next) {
+        if (next.isEmpty()) return previous;
+        if (previous.isEmpty()) return next;
+        return previous.length() + 1 + next.length() > LyricsResult.MAX_LINE_CHARACTERS
+                ? previous : previous + "\n" + next;
     }
 
     static final class TooLargeException extends IllegalArgumentException {

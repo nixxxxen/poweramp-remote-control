@@ -6,9 +6,6 @@ import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 import android.util.AttributeSet;
-import android.text.Spannable;
-import android.text.TextUtils;
-import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -32,7 +29,6 @@ public final class LyricsPanel extends FrameLayout {
     private RemoteLyrics lyrics;
     private String identity;
     private int currentLine = -1;
-    private int currentSegment = -1;
     private int activeColor = LyricsColors.active(null);
     private boolean following = true;
     private boolean seekEnabled;
@@ -141,7 +137,7 @@ public final class LyricsPanel extends FrameLayout {
     }
 
     void showStatus(String status) {
-        lyrics = null; identity = null; currentLine = -1; currentSegment = -1;
+        lyrics = null; identity = null; currentLine = -1;
         unsynchronizedNotice.setVisibility(GONE);
         adapter.notifyDataSetChanged();
         message.setText("waiting_for_service".equals(status) ? "" : getContext().getString(statusText(status)));
@@ -153,7 +149,7 @@ public final class LyricsPanel extends FrameLayout {
     void show(RemoteLyrics value, String displayedIdentity) {
         if (lyrics == value && java.util.Objects.equals(identity, displayedIdentity)) return;
         if (!"ready".equals(value.status)) { showStatus(value.status); return; }
-        lyrics = value; identity = displayedIdentity; following = true; currentLine = -1; currentSegment = -1;
+        lyrics = value; identity = displayedIdentity; following = true; currentLine = -1;
         unsynchronizedNotice.setVisibility(LyricsPresentationPolicy.showUnsynchronizedNotice(value) ? VISIBLE : GONE);
         message.setVisibility(GONE); list.setVisibility(VISIBLE);
         followButton.setVisibility(INVISIBLE); retryButton.setVisibility(GONE);
@@ -165,17 +161,12 @@ public final class LyricsPanel extends FrameLayout {
         position = milliseconds;
         if (lyrics == null) return;
         int next = lyrics.lineAt(milliseconds);
-        int segment = next < 0 ? -1 : lyrics.lines.get(next).segmentAt(milliseconds);
         if (next == currentLine) {
-            if (segment != currentSegment) {
-                currentSegment = segment;
-                View row = list.getChildAt(next - list.getFirstVisiblePosition());
-                if (row instanceof TextView text) updateWordColors(text, next);
-            }
+            View row = list.getChildAt(next - list.getFirstVisiblePosition());
+            if (row instanceof KaraokeTextView text) updateWordColors(text, next);
             return;
         }
         currentLine = next;
-        currentSegment = segment;
         restyle(true);
         if (following) scrollToCurrent();
     }
@@ -193,16 +184,17 @@ public final class LyricsPanel extends FrameLayout {
     private void restyle(boolean animate) {
         for (int i = 0; i < list.getChildCount(); i++) {
             View child = list.getChildAt(i);
-            if (child instanceof TextView) style((TextView) child, list.getFirstVisiblePosition() + i, animate);
+            if (child instanceof KaraokeTextView) style((KaraokeTextView) child, list.getFirstVisiblePosition() + i, animate);
         }
     }
 
-    private void style(TextView view, int index, boolean animate) {
+    private void style(KaraokeTextView view, int index, boolean animate) {
         view.animate().cancel();
         boolean timed = lyrics != null && lyrics.synced;
         boolean active = timed && index == currentLine;
         boolean past = timed && currentLine >= 0 && index < currentLine;
-        view.setTextColor(active ? activeColor : timed ? past ? 0xff90969f : 0xffa7adb6 : 0xffc8cbd0);
+        boolean wordTiming = active && index < lyrics.lines.size() && !lyrics.lines.get(index).segments.isEmpty();
+        view.setTextColor(active && !wordTiming ? activeColor : timed ? past ? 0xff90969f : 0xffa7adb6 : 0xffc8cbd0);
         updateWordColors(view, index);
         view.setSelected(active); view.setActivated(active);
         boolean actionable = seekEnabled && lyrics != null && index >= 0
@@ -217,24 +209,18 @@ public final class LyricsPanel extends FrameLayout {
         } else { view.setScaleX(scale); view.setScaleY(scale); view.setAlpha(alpha); }
     }
 
-    private void updateWordColors(TextView view, int index) {
+    private void updateWordColors(KaraokeTextView view, int index) {
         if (lyrics == null || index < 0 || index >= lyrics.lines.size()) return;
         RemoteLyrics.Line line = lyrics.lines.get(index);
-        if (!TextUtils.equals(view.getText(), line.text)) return;
+        if (!view.matches(line)) return;
         if (index != currentLine || line.segments.isEmpty()) {
-            if (view.getText() instanceof Spannable) view.setText(line.text);
+            view.karaoke(false, activeColor, -1, 0f);
             return;
         }
-        if (!(view.getText() instanceof Spannable)) view.setText(line.text, TextView.BufferType.SPANNABLE);
-        Spannable display = (Spannable) view.getText();
-        for (ForegroundColorSpan span : display.getSpans(0, display.length(), ForegroundColorSpan.class)) {
-            display.removeSpan(span);
-        }
-        int start = currentSegment < 0 ? 0 : line.segments.get(currentSegment).end;
-        if (start < line.text.length()) {
-            display.setSpan(new ForegroundColorSpan(0xffa7adb6), start, line.text.length(),
-                    Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-        }
+        int segment = line.segmentAt(position);
+        Long next = index + 1 < lyrics.lines.size() ? lyrics.lines.get(index + 1).time : null;
+        view.karaoke(true, activeColor, segment, line.segmentProgress(segment, position,
+                next == null ? Long.MAX_VALUE : next, ArtworkTransitionFrameLayout.animationsEnabled()));
     }
 
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
@@ -262,8 +248,9 @@ public final class LyricsPanel extends FrameLayout {
         @Override public boolean areAllItemsEnabled() { return false; }
         @Override public boolean isEnabled(int position) { return seekEnabled && getItem(position).time != null; }
         @Override public View getView(int position, View recycled, ViewGroup parent) {
-            TextView row = recycled instanceof TextView ? (TextView) recycled : new TextView(getContext());
-            row.setText(getItem(position).text);
+            KaraokeTextView row = recycled instanceof KaraokeTextView
+                    ? (KaraokeTextView) recycled : new KaraokeTextView(getContext());
+            row.bind(getItem(position));
             row.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             row.setTextSize(lyrics.synced ? Math.max(24, Math.min(32, getResources().getConfiguration().screenWidthDp / 12f)) : 22);
             row.setPadding(dp(14), dp(12), dp(14), dp(16));
