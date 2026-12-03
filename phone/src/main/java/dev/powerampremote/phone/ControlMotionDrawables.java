@@ -21,6 +21,40 @@ final class ControlMotionDrawables {
         void stopMotion();
     }
 
+    static final class LyricsToggle extends BinaryMorphDrawable {
+        private final Path mountain = new Path();
+
+        LyricsToggle(float density) {
+            super(density, 24f, 240L, Paint.Style.STROKE);
+        }
+
+        @Override
+        protected void drawGlyph(Canvas canvas, Rect bounds, Paint paint, float progress) {
+            float left = bounds.left, top = bounds.top, width = bounds.width(), height = bounds.height();
+            paint.setStrokeWidth(Math.max(1f, Math.min(width, height) / 13f));
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            for (int stroke = 0; stroke < 4; stroke++) {
+                canvas.drawLine(x(left, width, LyricsMorphGeometry.coordinate(stroke, 0, progress)),
+                        y(top, height, LyricsMorphGeometry.coordinate(stroke, 1, progress)),
+                        x(left, width, LyricsMorphGeometry.coordinate(stroke, 2, progress)),
+                        y(top, height, LyricsMorphGeometry.coordinate(stroke, 3, progress)), paint);
+            }
+            if (progress <= 0) return;
+            // The image detail grows out of the strokes; neither glyph is an alpha cross-fade.
+            paint.setStrokeWidth(paint.getStrokeWidth() * progress);
+            mountain.reset();
+            mountain.moveTo(x(left, width, lerp(12, 6, progress)), y(top, height, 17));
+            mountain.lineTo(x(left, width, lerp(12, 10, progress)), y(top, height, lerp(17, 12, progress)));
+            mountain.lineTo(x(left, width, lerp(12, 13, progress)), y(top, height, lerp(17, 15, progress)));
+            mountain.lineTo(x(left, width, lerp(12, 15, progress)), y(top, height, lerp(17, 13, progress)));
+            mountain.lineTo(x(left, width, lerp(12, 18, progress)), y(top, height, 17));
+            canvas.drawPath(mountain, paint);
+            canvas.drawCircle(x(left, width, 16), y(top, height, 8),
+                    Math.min(width, height) * 1.4f / 24f * progress, paint);
+        }
+    }
+
     static final class PlayPause extends BinaryMorphDrawable {
         private final Path morphPath = new Path();
 

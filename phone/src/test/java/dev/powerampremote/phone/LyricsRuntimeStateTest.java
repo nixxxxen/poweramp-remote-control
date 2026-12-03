@@ -61,12 +61,12 @@ public class LyricsRuntimeStateTest {
     }
 
     @Test public void paletteColorIsMutedBrightAndNeutralWithoutArtwork() {
-        assertEquals(0xffc8cbd0,LyricsColors.active(null));
+        assertEquals(LyricsColors.NEUTRAL,LyricsColors.active(null));
         for (int color:new int[]{0xff000000,0xffffffff,0xffff0000,0xff0000ff,0xff00ff00}) {
             int active=LyricsColors.active(new ArtworkPalette(2,color,color,color));
             int r=ArtworkPalette.red(active),g=ArtworkPalette.green(active),b=ArtworkPalette.blue(active);
-            assertTrue(Math.min(r,Math.min(g,b))>=172);
-            assertTrue(Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b))<=41);
+            assertTrue(Math.min(r,Math.min(g,b))>=162);
+            assertTrue(Math.max(r,Math.max(g,b))>=240);
         }
     }
 

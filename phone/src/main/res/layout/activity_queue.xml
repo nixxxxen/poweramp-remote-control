@@ -11,6 +11,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
+        android:background="@drawable/queue_sheet_background"
         android:orientation="vertical"
         android:paddingLeft="12dp"
         android:paddingTop="8dp"

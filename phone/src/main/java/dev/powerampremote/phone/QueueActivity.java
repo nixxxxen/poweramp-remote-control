@@ -26,7 +26,7 @@ import androidx.activity.OnBackPressedCallback;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Read-only Queue presentation backed only by the existing Phone connection service. */
+/** Existing Queue data/selection surface, presented as a vertical auxiliary overlay. */
 public final class QueueActivity extends LocaleAwareActivity
         implements PhoneConnectionService.Listener {
     private static final String STATE_SELECTION = "queue_track_selection";
@@ -108,6 +108,7 @@ public final class QueueActivity extends LocaleAwareActivity
         super.onCreate(savedInstanceState);
         SafeDrawingInsets.enableEdgeToEdge(getWindow());
         setContentView(R.layout.activity_queue);
+        findViewById(R.id.queue_screen_root).setBackground(QueueBackdrop.drawable(this));
         SafeDrawingInsets.apply(findViewById(R.id.queue_screen_root));
         listView = findViewById(R.id.queue_list);
         progress = findViewById(R.id.queue_progress);
@@ -148,8 +149,7 @@ public final class QueueActivity extends LocaleAwareActivity
 
         findViewById(R.id.queue_back_button).setOnClickListener(view -> {
             haptic(view);
-            if (!selection.isEmpty()) clearSelection();
-            else finish();
+            handleQueueBack();
         });
         reloadButton.setOnClickListener(view -> {
             haptic(view);
@@ -184,13 +184,13 @@ public final class QueueActivity extends LocaleAwareActivity
         });
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
-                if (!selection.isEmpty()) clearSelection();
-                else finish();
+                handleQueueBack();
             }
         });
         BottomNavigation.bindAuxiliary(
                 this, BottomNavigation.Tab.PLAYER, findViewById(R.id.queue_content)
         );
+        BottomNavigation.presentQueue(this, savedInstanceState != null);
 
         try {
             PhoneConnectionService.start(this);
@@ -244,8 +244,25 @@ public final class QueueActivity extends LocaleAwareActivity
     @Override
     protected void onDestroy() {
         BottomNavigation.release(this);
+        if (!isChangingConfigurations()) QueueBackdrop.clear();
         requestGate.invalidate();
         super.onDestroy();
+    }
+
+    @Override
+    public void finish() {
+        if (!BottomNavigation.closeQueue(this)) finishAfterSheet();
+    }
+
+    private void handleQueueBack() {
+        if (QueueSheetPolicy.backClearsSelection(!selection.isEmpty())) clearSelection();
+        else finish();
+    }
+
+    @SuppressWarnings("deprecation")
+    void finishAfterSheet() {
+        super.finish();
+        overridePendingTransition(0, 0);
     }
 
     @Override

@@ -74,7 +74,8 @@
 
         <activity
             android:name="dev.powerampremote.phone.QueueActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:theme="@style/Theme.PowerampRemotePhone.Queue" />
 
         <activity
             android:name="dev.powerampremote.phone.AboutActivity"

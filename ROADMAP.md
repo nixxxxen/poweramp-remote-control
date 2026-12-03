@@ -159,7 +159,7 @@ These are planned changes, not behavior already present in Phone `0.8.0`.
 The original LRC/FLAC checkpoint `12ddcd8` on `codex/lyrics-prototype` has real Server-process and
 basic maintainer-confirmed Phone evidence. The 2026-11-05 completion now implements broader
 formats/encodings, new typography, service-owned prefetch/retention and timestamp-row seeking.
-[STATUS.md](STATUS.md#lyrics-completion--unreleased-2026-11-05) separates automated fixtures from
+[STATUS.md](STATUS.md#lyrics-completion--checkpoint-ae0a41a-2026-11-05) separates automated fixtures from
 actual device evidence and lists the remaining matrix. The maintainer confirmed ordinary operation
 of the expanded feature; this does not close the full matrix. Published versions are unchanged.
 
@@ -170,23 +170,27 @@ of the expanded feature; this does not close the full matrix. Published versions
 - [x] Confirm exact current-track audio/LRC access and embedded FLAC extraction inside Server.
 - [x] Implement the bounded sidecar-first/embedded-fallback worker/cache and additive Bearer-only
   current-track route; keep paths private, cancel stale reads, do not send text with snapshots.
-- [x] Implement the artwork-area toggle, real timestamp highlighting, manual-scroll suspension,
+- [x] Implement the artwork/text toggle, real timestamp highlighting, manual-scroll suspension,
   explicit follow action and stale-response rejection using the shared playback-position model.
 - [ ] Complete the remaining storage-error and actual Phone matrix (timing, seek, recreation,
   screen-off, reconnect, artwork and unchanged controls).
 - [x] Expand embedded formats/encodings with a support/evidence matrix and bounded Java readers:
   ID3v2.2/3/4 USLT/SYLT, MP4 ©lyr, Ogg Vorbis/Opus LYRICS, Unicode BOMs and guarded legacy choices.
   Synthetic original fixtures pass; newly added real-file/encoding cases still need device checks.
-- [x] Replace prototype typography with large, muted artwork-derived active lines and smoothly
+- [x] Replace prototype typography with large artwork-derived active lines and smoothly
   receding smaller surrounding lines; remove the artwork square and technical source captions
   in text mode while preserving artwork mode and player controls.
 - [x] Prefetch the confirmed current track independently of the visible screen. Retain ready text
   in the existing Phone service across screen-off/rebind and seek through timestamped-row taps.
-- [ ] Finish lyrics presentation: brighter artwork-derived active color, a subtle unsynchronized
+- [x] Finish lyrics presentation: brighter artwork-derived active color, a subtle unsynchronized
   text notice, and no visible lyrics scrollbar.
-- [ ] Move the artwork/text toggle and Queue action into the lower player controls; give the
+- [x] Move the artwork/text toggle and Queue action into the lower player controls; give the
   toggle the existing control family's retargetable morph. Queue opens upward from the bottom
-  and dismisses downward without changing the working tab-navigation transitions.
+  and dismisses downward over a stationary bounded blurred backdrop, without changing the working
+  tab-navigation transitions. Implementation is not a completed real-device matrix.
+- [ ] Confirm the new Phone-only presentation on compact screens/large font, timed/plain text,
+  rapid toggle/Queue taps, selection and system Back, mini-player/tab returns, recreation and
+  disabled animations. Keep the separate expanding-mini-player redesign deferred.
 
 The feature remains local/read-only, using the same services/API v1/receipt-time anchor. New metadata
 and encoding libraries are Java-only with bounded I/O and included notices; no cloud source, all-files

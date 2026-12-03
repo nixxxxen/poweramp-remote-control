@@ -30,19 +30,6 @@
         android:layout_width="match_parent"
         android:layout_height="48dp">
 
-        <ImageButton
-            android:id="@+id/queue_button"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_gravity="start|center_vertical"
-            android:background="@drawable/control_button_background"
-            android:contentDescription="@string/queue_open_description"
-            android:foreground="?android:attr/selectableItemBackgroundBorderless"
-            android:minHeight="48dp"
-            android:minWidth="48dp"
-            android:padding="12dp"
-            android:src="@drawable/ic_queue" />
-
         <Button
             android:id="@+id/player_devices_button"
             android:layout_width="wrap_content"
@@ -115,18 +102,6 @@
             android:layout_height="match_parent"
             android:visibility="gone" />
 
-        <ImageButton
-            android:id="@+id/lyrics_toggle"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_gravity="top|end"
-            android:layout_margin="4dp"
-            android:background="@drawable/connection_indicator_background"
-            android:contentDescription="@string/lyrics_show"
-            android:foreground="?android:attr/selectableItemBackgroundBorderless"
-            android:padding="12dp"
-            android:src="@drawable/ic_lyrics"
-            android:tint="@color/text_primary" />
     </dev.powerampremote.phone.SquareArtworkFrameLayout>
 
     <TextView
@@ -327,11 +302,26 @@
     </LinearLayout>
 
     <LinearLayout
+        android:id="@+id/transport_controls"
         android:layout_width="match_parent"
         android:layout_height="@dimen/transport_primary_size"
         android:layout_marginTop="2dp"
         android:gravity="center"
         android:orientation="horizontal">
+
+        <ImageButton
+            android:id="@+id/queue_button"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/control_motion_button_background"
+            android:contentDescription="@string/queue_open_description"
+            android:minHeight="48dp"
+            android:minWidth="48dp"
+            android:padding="12dp"
+            android:src="@drawable/ic_queue"
+            android:tint="@color/control_icon" />
+
+        <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
 
         <ImageButton
             android:id="@+id/previous_button"
@@ -343,7 +333,7 @@
             android:src="@drawable/ic_previous"
             android:tint="@color/control_icon" />
 
-        <Space android:layout_width="18dp" android:layout_height="1dp" />
+        <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
 
         <dev.powerampremote.phone.MotionImageButton
             android:id="@+id/play_pause_button"
@@ -355,7 +345,7 @@
             android:src="@drawable/ic_play"
             android:tint="@color/primary_icon" />
 
-        <Space android:layout_width="18dp" android:layout_height="1dp" />
+        <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
 
         <ImageButton
             android:id="@+id/next_button"
@@ -365,6 +355,20 @@
             android:contentDescription="@string/next_track"
             android:padding="16dp"
             android:src="@drawable/ic_next"
+            android:tint="@color/control_icon" />
+
+        <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+
+        <dev.powerampremote.phone.MotionImageButton
+            android:id="@+id/lyrics_toggle"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/control_motion_button_background"
+            android:contentDescription="@string/lyrics_show"
+            android:minHeight="48dp"
+            android:minWidth="48dp"
+            android:padding="12dp"
+            android:src="@drawable/ic_lyrics"
             android:tint="@color/control_icon" />
     </LinearLayout>
 

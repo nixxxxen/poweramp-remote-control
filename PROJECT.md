@@ -86,13 +86,28 @@ stack depth, switches the same Activity to Library with the existing content-onl
 pushes the normal Library container request. Back trims only that temporary container and restores
 the exact Search presentation; existing Library levels/pages stay resident and no Activity or
 connection runtime is added.
-The Player toolbar also has a 48 dp Queue action in its free left slot, opposite the connection
-pill. It opens the separate auxiliary `QueueActivity`, which keeps Player selected in the unchanged
+The Player's lower transport row contains Queue / Previous / Play-Pause / Next / artwork-text toggle.
+The two outer actions have 48 dp targets, Play-Pause remains the 64 dp center, and equal flexible
+gaps fit the five controls within a 320 dp screen without scrolling. Secondary rating/shuffle targets
+are 48 dp too. Queue opens the same auxiliary `QueueActivity`, which keeps Player selected in the unchanged
 four-item bottom navigation and finishes back to the retained Player Activity. Queue binds to the
 same `PhoneConnectionService`, reuses the shared mini-player and Library thumbnail caches, and owns
 its page chain, scroll position, failures, request generation, and selection presentation. Queue
 mutations still run through the existing service/controller; the Activity never enters the Library/
 Search stack, sorting preferences, or Search history.
+Queue is now a vertical, translucent presentation over a stationary blurred Player backdrop. Only
+`queue_content` rises/falls; the backdrop, bottom navigation and mini-player never translate. The
+shared navigation coordinator routes Back, the mini-player and tab exits through one dismissal,
+without tab-enter extras or Activity-window animations. Selection Back still clears selection first.
+Entry can reverse from its current offset, generations reject old completions, and a launch gate
+covers both backdrop preparation and the visible Queue. Recreated Queue does not replay entry;
+stop/dismissal never resets a departing sheet to its initial position. Reduced motion is immediate.
+The backdrop is one ephemeral Player-only snapshot, downsampled to at most 320 × 320 pixels before
+three bounded background blur passes. Navigation/mini-player are excluded from capture. It stays
+fixed while the translucent rounded content moves, works without OEM cross-window-blur support,
+and is released on return/destruction (retained over Queue configuration changes). No disk/cache,
+image analysis, live blur loop or second runtime is added. If capture is unavailable or the process
+is restored without a snapshot, a readable dark background is used until the next ordinary opening.
 Library and Search track rows also consume the service-replayed complete playback snapshot. The
 Phone model exposes `underlyingId` only for the API's `track`, `playlist_entry`, and `queue_entry`
 wire types; under the current Library contract that value is the row's documented underlying
@@ -186,7 +201,7 @@ use a neutral transition, and generation-bound artwork results can update only t
 `trackIdentity()`/`artworkKey()` pair.
 
 The main player also owns small presentation-only motion policies for Previous/Next, Play/Pause,
-Like/Dislike, Shuffle, and playback progress. Play/Pause and Shuffle use custom tint-aware Drawables
+Like/Dislike, Shuffle, artwork/text, and playback progress. Play/Pause, Shuffle and artwork/text use custom tint-aware Drawables
 whose internal glyph geometry morphs; Previous/Next nudge in the requested direction; and Like and
 Dislike wrap only their vector glyphs in one bounded pulse. Animated playback buttons use rounded
 pressed-state surfaces instead of a foreground ripple, while padding and touch targets stay fixed.
@@ -1148,7 +1163,8 @@ The verified small FLAC metadata reader is retained. Public Java libraries handl
 These are pinned compatible versions tested here, not a claim that every pin is newest. Lint's
 dependency-update advisories remain visible for upkeep. No native ABI, NDK, SDK change or audio
 playback engine is introduced. Debug Server grew from 500,677 to 3,467,650 bytes (0.48 → 3.31 MiB);
-Phone is 5,546,223 bytes. Both APKs contain no native library entries. Server carries full licenses,
+The format checkpoint's Phone was 5,546,223 bytes; the Phone-only presentation debug APK is
+5,555,396 bytes. Both APKs contain no native library entries. Server carries full licenses,
 notices and source links as assets. Apache-2.0 libraries, unchanged MPL-1.1 charset detector,
 EPL-2.0 AspectJ runtime and MIT SLF4J no-op provider are listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). No library source is modified.
@@ -1211,15 +1227,26 @@ Unanchored text becomes a non-highlighted preamble; interior plain blanks remain
 are trimmed. Malformed/unknown tags, including literal times over 24 hours, remain text rather
 than invented timing. Invalid encoding, excessive size or adjusted overflow is controlled failure.
 
-The 48 dp artwork/text toggle cross-fades separate surfaces in the same flexible region. Text mode
+The 48 dp artwork/text toggle in the lower transport row cross-fades separate surfaces in the same flexible region. Its
+four text strokes continuously morph into an artwork frame/detail through the existing
+ControlMotionDrawables/MotionImageButton infrastructure. Rapid taps reverse the one animator from
+its current geometry; replay applies the actual endpoint without a false transition, stop/detach
+settles motion and disabled animations apply immediately. Selected, state and action descriptions
+follow the actual local mode, not animation completion. This never starts a new read of ready text.
+Text mode
 makes the entire artwork surface invisible: image, background, frame, shadow and clipping. Lyrics
 draw directly on the existing Player theme without moving controls, seek or volume. Active phrases
 use 24–32 sp base type, respecting system font scale; surrounding rows use a smaller .76 scale,
-past rows gray. A muted light mix of the existing cached ArtworkPalette colors the active phrase;
-missing artwork is neutral gray. No per-line palette extraction occurs. Text wraps, never ellipsizes.
+past rows gray. The existing cached ArtworkPalette hue is lifted into a bright pastel rather than
+mixed 84% into gray. A pure contrast guard lifts it further where necessary against the conservative
+dark-theme envelope; missing artwork uses a light neutral. No per-line palette extraction occurs. Text wraps, never ellipsizes.
 Only visible row styles/scroll change at phrase boundaries, not the entire adapter on every tick.
 Manual scroll suspends following until Current line; plain text has no invented timing/follow
-button. Reduced motion settles immediately. Source/format/sync captions have been removed.
+button. Reduced motion settles immediately. Both scrollbars and fast-scroll indicators are disabled
+only on the lyrics list; touch/fling/follow and timed-row seek remain. A separate wrapping footer
+shows **Lyrics are not synchronized** / **Текст не синхронизирован** only for ready plain text,
+never loading/error/absence or synchronized text before its first timestamp. It cannot overlay rows
+or the follow/retry controls. Source and format captions remain absent.
 
 RemoteClientController prefetches only the confirmed current positive track even with artwork
 selected or Main closed. A dedicated bounded executor separates reads from controls/artwork/Library.
@@ -1243,10 +1270,10 @@ No Play command is sent from a paused row tap. Highlighting uses the single rece
 PlaybackUiSnapshot anchor and existing visible Player updates, never an independent clock or REST
 polling. Accuracy remains limited by second-granularity anchors, not word karaoke. New typography,
 real formats/encodings, lifecycle and row-seek checks remain manual; STATUS.md distinguishes
-automated fixture coverage from confirmed device evidence. Planned follow-up presentation work
-brightens the active phrase, adds a plain-text-only unsynchronized notice, hides lyrics scrollbars,
-moves the text toggle/Queue action to lower controls, and adds toggle morph/vertical Queue motion.
-These follow-up changes are not implemented here.
+automated fixture coverage from confirmed device evidence. The 2026-11-05 Phone-only presentation
+follow-up implements the brighter phrase, plain-text notice, hidden scrollbars, lower controls,
+toggle morph and vertical Queue motion. Its compact-screen, animation, Back and Queue-return
+device matrix remains explicitly unconfirmed; the general earlier confirmation does not close it.
 
 ## Security model
 

@@ -14,12 +14,14 @@ import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ListView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /** Transparent lyrics presentation; the service owns loading, caching and playback time. */
 public final class LyricsPanel extends FrameLayout {
     interface LineAction { void seek(String identity, Long milliseconds); }
     private final TextView message;
+    private final TextView unsynchronizedNotice;
     private final ListView list;
     private final Button followButton;
     private final Button retryButton;
@@ -38,14 +40,30 @@ public final class LyricsPanel extends FrameLayout {
         setClickable(true);
         list = new ListView(context);
         list.setDivider(null);
+        list.setVerticalScrollBarEnabled(false);
+        list.setHorizontalScrollBarEnabled(false);
+        list.setFastScrollEnabled(false);
+        list.setFastScrollAlwaysVisible(false);
         list.setCacheColorHint(Color.TRANSPARENT);
         list.setSelector(new ColorDrawable(Color.TRANSPARENT));
         list.setClipToPadding(false);
-        list.setPadding(0, dp(44), 0, dp(18));
+        list.setPadding(0, dp(16), 0, dp(18));
         list.setAdapter(adapter);
-        LayoutParams content = new LayoutParams(-1, -1);
-        content.bottomMargin = dp(48);
-        addView(list, content);
+        LinearLayout column = new LinearLayout(context);
+        column.setOrientation(LinearLayout.VERTICAL);
+        addView(column, new LayoutParams(-1, -1));
+        column.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
+        FrameLayout footer = new FrameLayout(context);
+        footer.setMinimumHeight(dp(48));
+        column.addView(footer, new LinearLayout.LayoutParams(-1, -2));
+        unsynchronizedNotice = new TextView(context);
+        unsynchronizedNotice.setText(R.string.lyrics_unsynchronized);
+        unsynchronizedNotice.setTextSize(12);
+        unsynchronizedNotice.setTextColor(context.getColor(R.color.text_secondary));
+        unsynchronizedNotice.setGravity(Gravity.CENTER);
+        unsynchronizedNotice.setPadding(dp(12), dp(4), dp(12), dp(4));
+        unsynchronizedNotice.setMinHeight(dp(48));
+        footer.addView(unsynchronizedNotice, new LayoutParams(-1, -2, Gravity.CENTER));
         list.setOnScrollListener(new AbsListView.OnScrollListener() {
             @Override public void onScrollStateChanged(AbsListView view, int state) {
                 if (state == SCROLL_STATE_TOUCH_SCROLL && lyrics != null) {
@@ -71,14 +89,14 @@ public final class LyricsPanel extends FrameLayout {
         addView(message, new LayoutParams(-1, -1));
         followButton = button(R.string.lyrics_current_line);
         followButton.setContentDescription(context.getString(R.string.lyrics_follow_description));
-        addView(followButton, new LayoutParams(-2, dp(48), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        footer.addView(followButton, new LayoutParams(-2, dp(48), Gravity.CENTER));
         followButton.setOnClickListener(view -> {
             following = true;
             followButton.setVisibility(INVISIBLE);
             scrollToCurrent();
         });
         retryButton = button(R.string.library_retry);
-        addView(retryButton, new LayoutParams(-2, dp(48), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        footer.addView(retryButton, new LayoutParams(-2, dp(48), Gravity.CENTER));
         showStatus("waiting_for_service");
     }
 
@@ -120,6 +138,7 @@ public final class LyricsPanel extends FrameLayout {
 
     void showStatus(String status) {
         lyrics = null; identity = null; currentLine = -1;
+        unsynchronizedNotice.setVisibility(GONE);
         adapter.notifyDataSetChanged();
         message.setText("waiting_for_service".equals(status) ? "" : getContext().getString(statusText(status)));
         message.setVisibility(VISIBLE); list.setVisibility(GONE); followButton.setVisibility(INVISIBLE);
@@ -131,6 +150,7 @@ public final class LyricsPanel extends FrameLayout {
         if (lyrics == value && java.util.Objects.equals(identity, displayedIdentity)) return;
         if (!"ready".equals(value.status)) { showStatus(value.status); return; }
         lyrics = value; identity = displayedIdentity; following = true; currentLine = -1;
+        unsynchronizedNotice.setVisibility(LyricsPresentationPolicy.showUnsynchronizedNotice(value) ? VISIBLE : GONE);
         message.setVisibility(GONE); list.setVisibility(VISIBLE);
         followButton.setVisibility(INVISIBLE); retryButton.setVisibility(GONE);
         adapter.notifyDataSetChanged(); list.setSelection(0);

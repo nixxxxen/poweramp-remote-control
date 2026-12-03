@@ -55,6 +55,7 @@ public final class MainActivity extends LocaleAwareActivity
             new ControlMotionPolicy.Like();
     private final ControlMotionPolicy.Binary shuffleMotionPolicy =
             new ControlMotionPolicy.Binary();
+    private final ControlMotionPolicy.Binary lyricsMotionPolicy = new ControlMotionPolicy.Binary();
     private final PlaybackProgressCoordinator playbackProgressCoordinator =
             new PlaybackProgressCoordinator();
     private final PlaybackProgressCoordinator.DisplayedSecondTracker elapsedSecondTracker =
@@ -63,7 +64,7 @@ public final class MainActivity extends LocaleAwareActivity
     private ArtworkThemeBackgroundView artworkThemeBackground;
     private ArtworkTransitionFrameLayout artworkTransition;
     private LyricsPanel lyricsPanel;
-    private ImageButton lyricsToggle;
+    private MotionImageButton lyricsToggle;
     private boolean lyricsVisible;
     private RemoteLyrics shownLyrics;
     private boolean savedLyricsMode;
@@ -106,6 +107,7 @@ public final class MainActivity extends LocaleAwareActivity
     private ControlMotionDrawables.Pulse dislikeGlyph;
     private ControlMotionDrawables.Pulse likeGlyph;
     private ControlMotionDrawables.Shuffle shuffleGlyph;
+    private ControlMotionDrawables.LyricsToggle lyricsGlyph;
 
     private PhoneConnectionService.LocalBinder controller;
     private RemoteClientController.Status status = RemoteClientController.Status.SEARCHING;
@@ -252,6 +254,12 @@ public final class MainActivity extends LocaleAwareActivity
     }
 
     @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) BottomNavigation.onPlayerResumed(this);
+    }
+
+    @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
@@ -282,6 +290,7 @@ public final class MainActivity extends LocaleAwareActivity
         dislikeGlyph.stopMotion();
         likeButton.stopImageMotion();
         shuffleButton.stopImageMotion();
+        lyricsToggle.stopImageMotion();
         cancelPendingArtworkFallback();
         cancelPendingArtworkDisplayFallback();
         cancelPendingNavigationRecovery();
@@ -371,12 +380,16 @@ public final class MainActivity extends LocaleAwareActivity
         likeButton.setImageDrawable(likeGlyph);
         shuffleGlyph = new ControlMotionDrawables.Shuffle(density);
         shuffleButton.setImageDrawable(shuffleGlyph);
+        lyricsGlyph = new ControlMotionDrawables.LyricsToggle(density);
+        lyricsToggle.setImageDrawable(lyricsGlyph);
     }
 
     private void presentLyrics(boolean animate) {
-        lyricsPanel.animate().cancel();
-        artworkTransition.animate().cancel();
-        lyricsToggle.setImageResource(lyricsVisible ? R.drawable.ic_artwork : R.drawable.ic_lyrics);
+        lyricsPanel.animate().withEndAction(null).cancel();
+        artworkTransition.animate().withEndAction(null).cancel();
+        applyBinaryMotion(lyricsGlyph, lyricsMotionPolicy.update(lyricsVisible, !animate,
+                activityStarted, animationsEnabled(), lyricsGlyph.progress()));
+        if (!animate) lyricsGlyph.setProgressImmediately(lyricsVisible ? 1f : 0f);
         lyricsToggle.setContentDescription(getString(lyricsVisible
                 ? R.string.lyrics_show_artwork : R.string.lyrics_show));
         lyricsToggle.setSelected(lyricsVisible);
@@ -385,10 +398,10 @@ public final class MainActivity extends LocaleAwareActivity
         if (Build.VERSION.SDK_INT >= 30) lyricsToggle.setStateDescription(getString(lyricsVisible
                 ? R.string.lyrics_mode_text : R.string.lyrics_mode_artwork));
         if (lyricsVisible) {
+            if (lyricsPanel.getVisibility() != View.VISIBLE) lyricsPanel.setAlpha(0f);
             lyricsPanel.setVisibility(View.VISIBLE);
             artworkTransition.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
             if (animate && animationsEnabled()) {
-                lyricsPanel.setAlpha(0);
                 lyricsPanel.animate().alpha(1).setDuration(180);
                 artworkTransition.animate().alpha(0).setDuration(180).withEndAction(() -> {
                     if (lyricsVisible) artworkTransition.setVisibility(View.INVISIBLE);
@@ -406,7 +419,7 @@ public final class MainActivity extends LocaleAwareActivity
                 lyricsPanel.animate().alpha(0).setDuration(180).withEndAction(() -> {
                     if (!lyricsVisible) lyricsPanel.setVisibility(View.GONE);
                 });
-            } else { lyricsPanel.setVisibility(View.GONE); artworkTransition.setAlpha(1); }
+            } else { lyricsPanel.setAlpha(0); lyricsPanel.setVisibility(View.GONE); artworkTransition.setAlpha(1); }
         }
     }
 
@@ -504,8 +517,7 @@ public final class MainActivity extends LocaleAwareActivity
             openPlayerDevices();
         });
         queueButton.setOnClickListener(view -> {
-            haptic(view);
-            startActivity(new Intent(this, QueueActivity.class));
+            if (BottomNavigation.openQueue(this)) haptic(view);
         });
         previousButton.setOnClickListener(view -> {
             haptic(view);

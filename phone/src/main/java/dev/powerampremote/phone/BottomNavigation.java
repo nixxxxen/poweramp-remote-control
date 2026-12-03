@@ -39,6 +39,8 @@ final class BottomNavigation {
         boolean auxiliary;
         boolean transitionRunning;
         long generation;
+        final QueueSheetPolicy.LaunchGate queueLaunch = new QueueSheetPolicy.LaunchGate();
+        QueueSheetTransition queueSheet;
     }
 
     static void bind(Activity activity, Tab selected, View content) {
@@ -101,9 +103,66 @@ final class BottomNavigation {
         return request(activity, tab);
     }
 
+    /** Player keeps its window stationary; only the existing auxiliary Queue content moves. */
+    @SuppressWarnings("deprecation")
+    static boolean openQueue(Activity activity) {
+        Binding binding = BINDINGS.get(activity);
+        if (binding == null || binding.auxiliary || binding.transitionRunning) return false;
+        long launch = binding.queueLaunch.begin();
+        if (launch < 0) return false;
+        QueueBackdrop.prepare(activity, binding.content, () -> {
+            if (!binding.queueLaunch.accepts(launch) || activity.isFinishing() || activity.isDestroyed()) return;
+            if (!activity.hasWindowFocus()) {
+                binding.queueLaunch.resume();
+                QueueBackdrop.clear();
+                return;
+            }
+            binding.queueLaunch.launched(launch);
+            activity.startActivity(new Intent(activity, QueueActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+            activity.overridePendingTransition(0, 0);
+        });
+        return true;
+    }
+
+    static void onPlayerResumed(Activity activity) {
+        Binding binding = BINDINGS.get(activity);
+        if (binding != null) binding.queueLaunch.resume();
+        QueueBackdrop.clear();
+    }
+
+    static void presentQueue(QueueActivity activity, boolean restored) {
+        Binding binding = BINDINGS.get(activity);
+        if (binding == null || binding.queueSheet != null) return;
+        binding.queueSheet = new QueueSheetTransition(binding.content, destination -> {
+            Tab tab = Tab.values()[destination];
+            if (QueueSheetPolicy.needsDestinationActivity(binding.selected.index, destination)) {
+                // A vertical dismissal is the ENTIRE auxiliary transition. Do not attach tab-enter
+                // extras or reveal the old Player before the requested destination covers it.
+                navigateNow(activity, tab, null);
+            }
+            activity.finishAfterSheet();
+        });
+        binding.queueSheet.show(restored);
+    }
+
+    static boolean closeQueue(Activity activity) {
+        Binding binding = BINDINGS.get(activity);
+        if (binding == null || binding.queueSheet == null) return false;
+        binding.queueSheet.dismiss(binding.selected.index);
+        return true;
+    }
+
     static void cancel(Activity activity) {
         Binding binding = BINDINGS.get(activity);
         if (binding == null) return;
+        boolean wasPreparing = binding.queueLaunch.occupied();
+        binding.queueLaunch.stop();
+        if (wasPreparing && !binding.queueLaunch.occupied()) QueueBackdrop.clear();
+        if (binding.queueSheet != null) {
+            binding.queueSheet.onHostStop();
+            return;
+        }
         binding.generation++;
         binding.transitionRunning = false;
         if (binding.content != null) {
@@ -115,11 +174,13 @@ final class BottomNavigation {
 
     static void release(Activity activity) {
         cancel(activity);
-        BINDINGS.remove(activity);
+        Binding binding = BINDINGS.remove(activity);
+        if (binding != null && binding.queueSheet != null) binding.queueSheet.dispose();
     }
 
     private static void select(Activity activity, View source, Tab tab) {
         Binding binding = BINDINGS.get(activity);
+        if (binding != null && binding.queueLaunch.occupied()) return;
         if (binding != null && binding.transitionRunning) {
             return;
         }
@@ -135,6 +196,7 @@ final class BottomNavigation {
 
     private static boolean request(Activity activity, Tab tab) {
         Binding binding = BINDINGS.get(activity);
+        if (binding != null && binding.queueLaunch.occupied()) return false;
         if (binding != null && binding.auxiliary) {
             leaveAuxiliary(activity, binding, tab);
             return true;
@@ -191,6 +253,10 @@ final class BottomNavigation {
     }
 
     private static void leaveAuxiliary(Activity activity, Binding binding, Tab tab) {
+        if (binding.queueSheet != null) {
+            binding.queueSheet.dismiss(tab.index);
+            return;
+        }
         Tab owner = binding.selected;
         if (tab != owner) navigateNow(activity, tab, owner);
         activity.finish();

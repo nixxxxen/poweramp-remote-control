@@ -16,7 +16,102 @@ SHA-256 digests match the verified local bundle below. Phone includes the connec
 Server is the exact previously published `0.11.0` binary. Earlier Library/Queue signed validation
 is retained separately as historical evidence.
 
-## Lyrics completion — unreleased (2026-11-05)
+## Lyrics / Player presentation — unreleased (2026-11-05)
+
+Branch `codex/lyrics-prototype`, base `ae0a41a`. Phone UI only; Server/API, format readers,
+encoding, connection/pairing, service-owned lyrics cache and receipt-time playback anchor are
+unchanged. Versions remain Server `0.11.0`/14, Phone `0.8.0`/17. No release, commit or push.
+
+Implemented:
+
+- The previous active color was 84% neutral gray. It now preserves a visible artwork hue as a
+  luminous pastel, with a pure dark-background contrast guard and a light neutral fallback. It
+  reuses the already-delivered palette. Smaller gray surrounding/past rows, wrap/follow and
+  existing phrase motion remain.
+- Ready plain text alone gets the localized **Lyrics are not synchronized** / **Текст не
+  синхронизирован** notice in a separate wrapping footer. It is absent for loading, errors,
+  missing text and timed lyrics before the first timestamp. Technical captions stay absent.
+  Both lyrics scrollbars and fast-scroll indicators are disabled; scrolling/fling/seek stay enabled.
+- Lower control order is Queue / Previous / Play-Pause / Next / artwork-text. Targets are
+  48/54/64/54/48 dp, with four equal flexible gaps: 268 dp fits inside the 284 dp available on a
+  320 dp screen. Play-Pause stays centered; rating/Like/Dislike/Shuffle also have 48 dp targets.
+  Artwork remains the flexible height region, not a new scrolling Player page.
+- The text/artwork icon uses an actual reversible stroke/frame morph through the existing motion
+  drawable/button family, not resource swapping or icon cross-fading. Current-progress retargeting,
+  replay/restore endpoint, stop/detach, reduced motion and actual-mode accessibility are retained.
+  Toggling ready text does not invalidate/reload the service result.
+- The existing QueueActivity is a translucent vertical auxiliary surface. Only Queue content
+  translates (320 ms entry / 280 ms exit, proportional on reversal); fixed chrome stays outside it.
+  The shared navigation coordinator handles Back, mini-player and tab exits once, without adding a
+  horizontal tab transition. Selection Back still clears selection first. A launch gate rejects
+  double taps, stale completions cannot close a newer state, and departing content is not reset
+  to y=0 before its window disappears. Disabled animations apply immediately.
+- Queue's stationary backdrop is captured only from Player content, excluding navigation/chrome,
+  downsampled to at most 320 × 320 pixels (~400 KiB retained), then blurred off-main in three
+  bounded passes. No OEM window-blur support, new dependency, image analysis, disk persistence,
+  polling or runtime is required. The snapshot is released on return/destruction and retained
+  across Queue recreation. An unavailable capture/process-restored task has a readable dark
+  fallback; a new normal open recaptures. Queue paging, entry identity, current matching, selection
+  and Add to Queue data paths are unchanged.
+
+Verification:
+
+```text
+clean :app:testDebugUnitTest :phone:testDebugUnitTest
+:app:lintDebug :phone:lintDebug :app:assembleDebug :phone:assembleDebug
+```
+
+- One final combined pinned-wrapper run: **BUILD SUCCESSFUL**, 16 s, all **101 tasks executed**.
+  Server **169/169** tests / 33 classes, Phone **256/256** / 54 classes: **425 total**, zero
+  failures/errors/skips. The earlier focused Phone run passed 30 tests; no full/clean run was
+  repeated. New tests cover hue/contrast/fallback, notice states including before the first
+  timestamp, morph endpoints/current-progress reversal/replay/reduced motion, 320 dp control
+  geometry, fixed Queue chrome, single launch/dismissal/stale generations, selection Back and
+  bounded/cancellable blur. Existing metadata/control/Web UI, lyrics/cache/seek/anchor,
+  navigation/Library/Search/Queue/transport regressions also pass.
+- Both debug lint tasks pass with zero errors: **6 Server / 27 Phone existing warnings**. Existing
+  SDK XML-version, getAllNetworks and Gradle deprecation notices remain. No dependency/toolchain,
+  Server, API, service, connection, cache or playback-anchor source was changed.
+- APK manifests retain legacy IDs, min API 26 / target/compile 36, Server `0.11.0`/14 and Phone
+  `0.8.0`/17, unchanged permissions and one expected foreground service per module. Phone's
+  manifest change only assigns Queue its translucent/no-window-animation theme.
+- Both debug APKs pass v2 signature verification with the existing permanent certificate
+  (`c609934dae5ac333ca9f585c2078761d032b0a1d22e6a60348de34f8d28362f4`) and
+  `zipalign -c -P 16 4`. The existing external debug-only signing init permits data-preserving
+  updates; no release task or tracked signing configuration was changed.
+- Phone: `phone/build/outputs/apk/debug/phone-debug.apk`, **5,555,396 bytes**,
+  SHA-256 `f82c1c8c02eee2b31c3ac461f70f15c1e0482136d5a0d6d57988943ccfea81bf`.
+  Server: `app/build/outputs/apk/debug/app-debug.apk`, **3,467,650 bytes**,
+  SHA-256 `ba426c76f1759e46adbf5ca3c038418afa557828d5b32d1addbd16ef0de8e3bf`, exactly the
+  `ae0a41a` debug binary. This UI update requires only the new Phone APK over that matching baseline.
+- `git diff --check` passes. PROJECT.md, ROADMAP.md and this handoff are updated. No device
+  installation/UI audit was performed; automated checks are not a visual or real-device result.
+
+Manual checks — **not performed for this UI change**:
+
+- [ ] Compact portrait screen and large font: all five controls/48 dp targets, rating/shuffle,
+  seek/volume/insets remain accessible; Player does not scroll.
+- [ ] Timed text: bright colored/neutral active phrase, gray past rows, wrapping, smooth follow,
+  manual fling + Current line, timestamp seek; no scrollbar even during motion.
+- [ ] Plain text: only the subtle unsynchronized footer; none in loading/error/no-text or the
+  interval before the first synchronized timestamp. Footer never overlaps text/controls.
+- [ ] Rapid text/artwork taps: morph reverses without jumps; selected/action/state descriptions
+  agree; restore/rebind/screen-off retains mode/ready text without a new read or false animation.
+- [ ] Queue open/close and quick repeated open/Back: one Activity, vertical reversal, stationary
+  blurred background/fixed mini-player and bottom navigation, no horizontal slide/old-frame flash
+  or list-position reset before dismissal. Check missing-backdrop fallback after process death.
+- [ ] Queue selection Back first clears selection; toolbar/system Back dismiss alike; mini-player
+  and all four tabs exit once; return/recreation/reconnect, pagination, duplicate exact play/current
+  indicator and single/batch Add stay correct.
+- [ ] System animations disabled (also during motion): immediate toggle/Queue endpoints, no stuck
+  offsets; artwork, playback controls, mini-player and existing content-only tab transitions work.
+
+The maintainer's earlier general confirmation is not evidence that this new matrix has passed.
+
+## Lyrics completion — checkpoint ae0a41a (2026-11-05)
+
+The following format/runtime implementation and verification describe `ae0a41a`, not the newer
+Phone-only UI changes or current APK above. Its detailed format/device matrix remains open.
 
 Branch `codex/lyrics-prototype`, base `12ddcd8`. The maintainer confirmed basic prototype reading
 and display; this task implements the requested expansion, not a release. Server remains
@@ -136,7 +231,7 @@ text can outlive cache TTL until track/settings change; old-file revisits expire
 ## Local lyrics prototype — checkpoint 12ddcd8 (2026-11-04)
 
 The following is historical checkpoint evidence. Its format limitations, test counts, APK hashes
-and pending follow-up describe `12ddcd8`, **not** the expanded current debug APKs above.
+and pending follow-up describe `12ddcd8`, **not** the expanded checkpoints/debug APKs above.
 
 Branch `codex/lyrics-prototype`, based on local `main` at `bf39bba`. The maintainer approved the
 extra Server-side read-only music-folder selection. Research and the prototype implementation
