@@ -15,7 +15,6 @@ import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.ImageView;
-import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.PopupMenu;
 import android.widget.TextView;
@@ -35,15 +34,11 @@ public final class QueueActivity extends LocaleAwareActivity
     private final LibraryPager pager = new LibraryPager();
     private final QueueRequestGate requestGate = new QueueRequestGate();
 
-    private ListView listView;
+    private ComposeQueueList listView;
     private ProgressBar progress;
     private TextView statusMessage;
     private Button actionButton;
-    private ImageButton reloadButton;
-    private TextView titleView;
-    private TextView selectionCount;
-    private ImageButton selectionAdd;
-    private ImageButton selectionClose;
+    private ComposeQueueHeader header;
     private QueueAdapter adapter;
     private MiniPlayerController miniPlayer;
     private PhoneConnectionService.LocalBinder controller;
@@ -114,14 +109,10 @@ public final class QueueActivity extends LocaleAwareActivity
         progress = findViewById(R.id.queue_progress);
         statusMessage = findViewById(R.id.queue_status_message);
         actionButton = findViewById(R.id.queue_action_button);
-        reloadButton = findViewById(R.id.queue_reload_button);
-        titleView = findViewById(R.id.queue_title);
-        selectionCount = findViewById(R.id.queue_selection_count);
-        selectionAdd = findViewById(R.id.queue_selection_add);
-        selectionClose = findViewById(R.id.queue_selection_close);
+        header = findViewById(R.id.queue_header);
         miniPlayer = new MiniPlayerController(this);
         adapter = new QueueAdapter();
-        listView.setAdapter(adapter);
+        listView.initialize(adapter, this::loadMoreIfAvailable);
         if (savedInstanceState != null) {
             queueAddOperationId = savedInstanceState.getLong(
                     STATE_QUEUE_ADD_OPERATION, 0L
@@ -147,41 +138,14 @@ public final class QueueActivity extends LocaleAwareActivity
             }
         }
 
-        findViewById(R.id.queue_back_button).setOnClickListener(view -> {
-            haptic(view);
-            handleQueueBack();
-        });
-        reloadButton.setOnClickListener(view -> {
-            haptic(view);
-            reload(true);
-        });
-        selectionAdd.setOnClickListener(view -> {
-            haptic(view);
-            if (!selection.isEmpty()) addToQueue(selection.targets(), true);
-        });
-        selectionClose.setOnClickListener(view -> {
-            haptic(view);
-            clearSelection();
-        });
-        listView.setOnScrollListener(new android.widget.AbsListView.OnScrollListener() {
-            @Override
-            public void onScrollStateChanged(
-                    android.widget.AbsListView view, int scrollState
-            ) { }
-
-            @Override
-            public void onScroll(
-                    android.widget.AbsListView view,
-                    int firstVisibleItem,
-                    int visibleItemCount,
-                    int totalItemCount
-            ) {
-                if (visibleItemCount > 0 && firstVisibleItem + visibleItemCount
-                        >= totalItemCount - 2) {
-                    loadMoreIfAvailable();
-                }
-            }
-        });
+        header.initialize(
+                () -> { haptic(header); handleQueueBack(); },
+                () -> { haptic(header); reload(true); },
+                () -> {
+                    haptic(header);
+                    if (!selection.isEmpty()) addToQueue(selection.targets(), true);
+                },
+                () -> { haptic(header); clearSelection(); });
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
                 handleQueueBack();
@@ -243,6 +207,7 @@ public final class QueueActivity extends LocaleAwareActivity
 
     @Override
     protected void onDestroy() {
+        if (listView != null) listView.releaseAdapter();
         BottomNavigation.release(this);
         if (!isChangingConfigurations()) QueueBackdrop.clear();
         requestGate.invalidate();
@@ -344,7 +309,7 @@ public final class QueueActivity extends LocaleAwareActivity
         firstVisible = 0;
         topOffset = 0;
         artworkBindingLifecycle++;
-        listView.setSelection(0);
+        listView.restoreScroll(0, 0);
         adapter.setItems(pager.items());
         if (connected()) loadPage(false);
         else render();
@@ -455,18 +420,7 @@ public final class QueueActivity extends LocaleAwareActivity
                 this, BottomNavigation.Tab.PLAYER, findViewById(R.id.queue_content)
         );
         adapter.setItems(pager.items());
-        boolean selecting = !selection.isEmpty();
-        titleView.setVisibility(selecting ? View.GONE : View.VISIBLE);
-        reloadButton.setVisibility(selecting ? View.GONE : View.VISIBLE);
-        selectionCount.setVisibility(selecting ? View.VISIBLE : View.GONE);
-        selectionAdd.setVisibility(selecting ? View.VISIBLE : View.GONE);
-        selectionClose.setVisibility(selecting ? View.VISIBLE : View.GONE);
-        selectionCount.setText(getString(R.string.selection_count, selection.size()));
-        boolean mutationEnabled = selecting && connected() && !queueAddInFlight;
-        selectionAdd.setEnabled(mutationEnabled);
-        selectionAdd.setAlpha(mutationEnabled ? 1f : 0.38f);
-        selectionClose.setEnabled(!queueAddInFlight);
-        selectionClose.setAlpha(queueAddInFlight ? 0.38f : 1f);
+        header.render(selection.size(), connected(), queueAddInFlight);
         QueuePresentationPolicy.Model model = QueuePresentationPolicy.resolve(
                 connected(),
                 pager.initialized(),
@@ -481,8 +435,6 @@ public final class QueueActivity extends LocaleAwareActivity
         statusMessage.setVisibility(View.GONE);
         actionButton.setVisibility(View.GONE);
         actionButton.setOnClickListener(null);
-        reloadButton.setEnabled(connected());
-        reloadButton.setAlpha(connected() ? 1f : 0.38f);
 
         int message = messageResource(model.message);
         if (message != 0) {
@@ -580,10 +532,11 @@ public final class QueueActivity extends LocaleAwareActivity
     }
 
     private void saveScrollPosition() {
-        if (listView == null || listView.getVisibility() != View.VISIBLE
-                || listView.getChildCount() == 0) return;
-        firstVisible = listView.getFirstVisiblePosition();
-        topOffset = listView.getChildAt(0).getTop();
+        if (listView == null || listView.getVisibility() != View.VISIBLE) return;
+        int visible = listView.firstVisibleOrMissing();
+        if (visible < 0) return;
+        firstVisible = visible;
+        topOffset = listView.topOffset();
     }
 
     @Override
@@ -598,6 +551,9 @@ public final class QueueActivity extends LocaleAwareActivity
                 && !knownServerId.equals(serverId);
         boolean generationChanged = generation != knownConnectionGeneration;
         boolean wasConnected = connected();
+        if (wasConnected && !serverChanged && (generationChanged
+                || (status != RemoteClientController.Status.CONNECTED
+                && status != RemoteClientController.Status.CONNECTED_DIRECT))) saveScrollPosition();
         connectionStatus = status;
         if (serverId != null) knownServerId = serverId;
         if (generationChanged) {
@@ -637,8 +593,8 @@ public final class QueueActivity extends LocaleAwareActivity
             }
         }
         render();
-        if (connected() && pager.initialized()) {
-            listView.setSelectionFromTop(firstVisible, topOffset);
+        if (connected() && pager.initialized() && (!wasConnected || generationChanged)) {
+            listView.restoreScroll(firstVisible, topOffset);
         }
     }
 
@@ -736,18 +692,13 @@ public final class QueueActivity extends LocaleAwareActivity
             notifyDataSetChanged();
         }
 
+        private RemoteState lastIndicatorState;
+
         void setConfirmedState(RemoteState state) {
+            if (QueueRowIdentity.sameIndicator(lastIndicatorState, state)) return;
+            lastIndicatorState = state;
             currentTrack.update(state);
-            int first = listView.getFirstVisiblePosition();
-            for (int childIndex = 0; childIndex < listView.getChildCount(); childIndex++) {
-                View child = listView.getChildAt(childIndex);
-                Object tag = child.getTag();
-                if (!(tag instanceof Holder)) continue;
-                renderCurrentIndicator(
-                        (Holder) tag,
-                        getItem(first + childIndex)
-                );
-            }
+            notifyDataSetChanged();
         }
 
         @Override public int getCount() { return items.size(); }

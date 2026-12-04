@@ -17,94 +17,17 @@
         android:paddingTop="8dp"
         android:paddingRight="12dp">
 
-        <LinearLayout
+        <dev.powerampremote.phone.ComposeQueueHeader
+            android:id="@+id/queue_header"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_height="48dp" />
 
-            <ImageButton
-                android:id="@+id/queue_back_button"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="@drawable/control_button_background"
-                android:contentDescription="@string/back"
-                android:foreground="?android:attr/selectableItemBackgroundBorderless"
-                android:minHeight="48dp"
-                android:minWidth="48dp"
-                android:padding="12dp"
-                android:src="@drawable/ic_back" />
-
-            <TextView
-                android:id="@+id/queue_title"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="@string/queue_title"
-                android:textColor="@color/text_primary"
-                android:textSize="23sp"
-                android:textStyle="bold" />
-
-            <ImageButton
-                android:id="@+id/queue_reload_button"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/queue_reload_description"
-                android:minHeight="48dp"
-                android:minWidth="48dp"
-                android:padding="12dp"
-                android:src="@drawable/ic_reload" />
-
-            <TextView
-                android:id="@+id/queue_selection_count"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textColor="@color/text_primary"
-                android:textSize="18sp"
-                android:textStyle="bold"
-                android:visibility="gone" />
-
-            <ImageButton
-                android:id="@+id/queue_selection_add"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/selection_add_queue_description"
-                android:padding="12dp"
-                android:src="@drawable/ic_queue_add"
-                android:visibility="gone" />
-
-            <ImageButton
-                android:id="@+id/queue_selection_close"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/selection_close_description"
-                android:padding="12dp"
-                android:src="@drawable/ic_close"
-                android:visibility="gone" />
-        </LinearLayout>
-
-        <ListView
+        <dev.powerampremote.phone.ComposeQueueList
             android:id="@+id/queue_list"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_marginTop="8dp"
-            android:layout_weight="1"
-            android:cacheColorHint="@android:color/transparent"
-            android:clipToPadding="false"
-            android:divider="@android:color/transparent"
-            android:dividerHeight="4dp"
-            android:paddingBottom="8dp"
-            android:scrollbars="vertical" />
+            android:layout_weight="1" />
 
         <ProgressBar
             android:id="@+id/queue_progress"

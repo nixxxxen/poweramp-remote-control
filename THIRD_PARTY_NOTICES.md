@@ -38,6 +38,9 @@ Poweramp and Max MP do not sponsor or endorse Poweramp Remote.
 The Server and Phone Client include the following direct runtime dependencies:
 
 - AndroidX Activity 1.13.0;
+- AndroidX Compose UI, Animation and Foundation 1.9.4 (Phone presentation);
+- AndroidX Compose Material3 1.4.0 (Phone presentation);
+- AndroidX DynamicAnimation 1.1.0 (Phone queue-panel motion);
 - AndroidX Media3 Common, Session, Decoder, Container and Extractor 1.10.1;
 - mp4parser isoparser 1.9.56 (Server lyrics atom framing);
 - Gagravarr VorbisJava Core 0.8 (Server Ogg packet framing);
@@ -48,7 +51,7 @@ The Server and Phone Client include the following direct runtime dependencies:
 Their resolved runtime graphs also include AndroidX annotation, arch, collection, Compose runtime
 annotation, concurrent, core, ExifInterface, interpolator, lifecycle, media, Media3 datasource and
 database, NavigationEvent, ProfileInstaller, SavedState, Startup, Tracing, and
-VersionedParcelable components; Kotlin standard library 2.3.0 (Server) / 2.1.20 (Phone);
+VersionedParcelable components; Kotlin standard library 2.3.0 (Server) / 2.2.21 (Phone);
 kotlinx.serialization core/JSON 1.10.0 (Server); kotlinx.coroutines 1.9.0; JetBrains annotations 13.0 (Server) / 23.0.0 (Phone); Guava 33.3.1-android
 and failureaccess 1.0.2; and JSpecify 1.0.0.
 
@@ -120,13 +123,13 @@ NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FO
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-## Notices carried by Kotlin standard library 2.1.20 (Phone)
+## Notices carried by Kotlin standard library (Phone)
 
 Parts of Kotlin's collections are derived from GWT, Copyright 2007-2008 Google Inc. Parts of its
 unsigned-number implementation are derived from Guava's `UnsignedLongs`, Copyright 2011 The Guava
 Authors. Both are covered by the Apache License 2.0 above. The version-specific Kotlin attribution
 manifest is available in the
-[`Kotlin 2.1.20 license directory`](https://github.com/JetBrains/kotlin/blob/v2.1.20/license/README.md).
+[`Kotlin 2.1.20 license directory`](https://github.com/JetBrains/kotlin/blob/v2.2.21/license/README.md).
 
 Kotlin time code includes work from ThreeTenBP under this BSD 3-Clause license:
 

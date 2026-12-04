@@ -6,7 +6,6 @@ import android.app.Activity;
 import android.content.Intent;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
-import android.widget.ImageButton;
 
 import java.util.WeakHashMap;
 
@@ -56,18 +55,7 @@ final class BottomNavigation {
         binding.content = content;
         binding.auxiliary = false;
 
-        ImageButton player = activity.findViewById(R.id.nav_player);
-        ImageButton library = activity.findViewById(R.id.nav_library);
-        ImageButton search = activity.findViewById(R.id.nav_search);
-        ImageButton settings = activity.findViewById(R.id.nav_settings);
-        style(player, selected == Tab.PLAYER);
-        style(library, selected == Tab.LIBRARY);
-        style(search, selected == Tab.SEARCH);
-        style(settings, selected == Tab.SETTINGS);
-        player.setOnClickListener(view -> select(activity, view, Tab.PLAYER));
-        library.setOnClickListener(view -> select(activity, view, Tab.LIBRARY));
-        search.setOnClickListener(view -> select(activity, view, Tab.SEARCH));
-        settings.setOnClickListener(view -> select(activity, view, Tab.SETTINGS));
+        bindBar(activity, selected);
         consumePendingEnter(activity, binding);
     }
 
@@ -85,18 +73,12 @@ final class BottomNavigation {
         binding.content = content;
         binding.auxiliary = true;
 
-        ImageButton player = activity.findViewById(R.id.nav_player);
-        ImageButton library = activity.findViewById(R.id.nav_library);
-        ImageButton search = activity.findViewById(R.id.nav_search);
-        ImageButton settings = activity.findViewById(R.id.nav_settings);
-        style(player, owner == Tab.PLAYER);
-        style(library, owner == Tab.LIBRARY);
-        style(search, owner == Tab.SEARCH);
-        style(settings, owner == Tab.SETTINGS);
-        player.setOnClickListener(view -> select(activity, view, Tab.PLAYER));
-        library.setOnClickListener(view -> select(activity, view, Tab.LIBRARY));
-        search.setOnClickListener(view -> select(activity, view, Tab.SEARCH));
-        settings.setOnClickListener(view -> select(activity, view, Tab.SETTINGS));
+        bindBar(activity, owner);
+    }
+
+    private static void bindBar(Activity activity, Tab selected) {
+        ComposeBottomBar bar = activity.findViewById(R.id.bottom_navigation);
+        bar.bind(selected.index, index -> select(activity, bar, Tab.values()[index]));
     }
 
     static boolean open(Activity activity, Tab tab) {
@@ -341,10 +323,6 @@ final class BottomNavigation {
         if (activity instanceof MainActivity) return Tab.PLAYER;
         if (activity instanceof SettingsActivity) return Tab.SETTINGS;
         return activity instanceof LibrarySearchActivity ? Tab.LIBRARY : null;
-    }
-
-    private static void style(ImageButton button, boolean selected) {
-        button.setSelected(selected);
     }
 
     private BottomNavigation() { }

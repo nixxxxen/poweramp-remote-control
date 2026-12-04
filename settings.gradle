@@ -1,7 +1,9 @@
 pluginManagement {
     repositories {
-        google()
         mavenCentral()
+        google {
+            content { excludeGroupByRegex 'org\\.jetbrains(\\..*)?' }
+        }
         gradlePluginPortal()
     }
 }

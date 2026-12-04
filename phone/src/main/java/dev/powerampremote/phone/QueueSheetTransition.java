@@ -1,10 +1,11 @@
 package dev.powerampremote.phone;
 
-import android.animation.Animator;
-import android.animation.AnimatorListenerAdapter;
 import android.view.View;
 import android.view.ViewTreeObserver;
-import android.view.animation.DecelerateInterpolator;
+
+import androidx.dynamicanimation.animation.DynamicAnimation;
+import androidx.dynamicanimation.animation.SpringAnimation;
+import androidx.dynamicanimation.animation.SpringForce;
 
 import java.util.function.IntConsumer;
 
@@ -12,6 +13,7 @@ import java.util.function.IntConsumer;
 final class QueueSheetTransition {
     private final View sheet;
     private final IntConsumer dismissed;
+    private final SpringAnimation motion;
     private final QueueSheetPolicy policy = new QueueSheetPolicy();
     private ViewTreeObserver.OnPreDrawListener pendingEnter;
     private long policyToken;
@@ -19,6 +21,12 @@ final class QueueSheetTransition {
     QueueSheetTransition(View sheet, IntConsumer dismissed) {
         this.sheet = sheet;
         this.dismissed = dismissed;
+        motion = new SpringAnimation(sheet, DynamicAnimation.TRANSLATION_Y);
+        motion.setSpring(new SpringForce().setDampingRatio(SpringForce.DAMPING_RATIO_NO_BOUNCY)
+                .setStiffness(550f));
+        motion.addEndListener((animation, canceled, value, velocity) -> {
+            if (!canceled) complete(policyToken);
+        });
     }
 
     void show(boolean restored) {
@@ -36,7 +44,7 @@ final class QueueSheetTransition {
             if (!policy.accepts(token)) return true;
             sheet.setTranslationY(distance());
             sheet.setVisibility(View.VISIBLE);
-            animate(0, token, 320);
+            animate(0, token);
             return true;
         };
         sheet.getViewTreeObserver().addOnPreDrawListener(pendingEnter);
@@ -52,27 +60,22 @@ final class QueueSheetTransition {
             complete(token);
             return;
         }
-        animate(distance(), token, 280);
+        animate(distance(), token);
     }
 
-    private void animate(float target, long token, long duration) {
-        cancelAnimator(); // Keep the actual visual offset when Back reverses an unfinished entry.
+    private void animate(float target, long token) {
         if (!ArtworkTransitionFrameLayout.animationsEnabled() || sheet.getHeight() == 0) {
+            cancelAnimator();
             sheet.setTranslationY(target);
             complete(token);
             return;
         }
-        float fraction = Math.min(1, Math.abs(target - sheet.getTranslationY()) / Math.max(1, distance()));
-        sheet.animate().translationY(target).setDuration(Math.max(1, Math.round(duration * fraction)))
-                .setInterpolator(new DecelerateInterpolator())
-                .setListener(new AnimatorListenerAdapter() {
-                    @Override public void onAnimationEnd(Animator animation) { complete(token); }
-                });
+        // Retarget the same spring so Back reverses from the current offset and velocity.
+        motion.animateToFinalPosition(target);
     }
 
     private void complete(long token) {
         if (!policy.complete(token)) return;
-        sheet.animate().setListener(null);
         if (policy.phase() == QueueSheetPolicy.Phase.FINISHED) dismissed.accept(policy.destination());
         else sheet.setTranslationY(0);
     }
@@ -99,8 +102,7 @@ final class QueueSheetTransition {
     }
 
     private void cancelAnimator() {
-        sheet.animate().setListener(null);
-        sheet.animate().cancel();
+        motion.cancel();
     }
 
     private void removePendingEnter() {

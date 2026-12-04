@@ -116,6 +116,22 @@ public final class CurrentTrackMatcherTest {
         assertSame(secondRow, rows.get(1));
     }
 
+    @Test
+    public void composeQueueRebindsOnlyOnExactIndicatorChanges() {
+        RemoteState first = state(501L, 41L, RemoteSourceCategory.QUEUE, "Original");
+        assertTrue(QueueRowIdentity.sameIndicator(first,
+                state(501L, 41L, RemoteSourceCategory.QUEUE, "New metadata")));
+        assertFalse(QueueRowIdentity.sameIndicator(first,
+                state(502L, 41L, RemoteSourceCategory.QUEUE, "Duplicate occurrence")));
+        assertFalse(QueueRowIdentity.sameIndicator(first,
+                state(501L, 42L, RemoteSourceCategory.QUEUE, "Different underlying track")));
+        assertFalse(QueueRowIdentity.sameIndicator(first,
+                state(501L, 41L, RemoteSourceCategory.FILES, "No queue indicator")));
+        assertFalse(QueueRowIdentity.sameIndicator(first, null));
+        assertTrue(QueueRowIdentity.sameIndicator(null,
+                state(501L, 41L, RemoteSourceCategory.FILES, "No queue indicator")));
+    }
+
     private static LibraryItem track(String type, long id, Long entryId, String title) {
         return new LibraryItem(
                 type, id, entryId, null, title, "Artist", "Album",

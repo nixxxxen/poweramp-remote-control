@@ -71,9 +71,7 @@ public final class MainActivity extends LocaleAwareActivity
     private PlaybackUiSnapshot lyricsPlaybackSnapshot;
     private Bundle lyricsReadingRestore;
     private String lyricsIdentity;
-    private TextView trackTitle;
-    private TextView trackArtist;
-    private TextView trackAlbum;
+    private ComposeTrackHeading trackHeading;
     private TextView codecChip;
     private TextView bitDepthChip;
     private TextView sampleRateChip;
@@ -342,9 +340,7 @@ public final class MainActivity extends LocaleAwareActivity
         lyricsPanel = findViewById(R.id.lyrics_panel);
         lyricsToggle = findViewById(R.id.lyrics_toggle);
         artworkTransition.setClipToOutline(true);
-        trackTitle = findViewById(R.id.track_title);
-        trackArtist = findViewById(R.id.track_artist);
-        trackAlbum = findViewById(R.id.track_album);
+        trackHeading = findViewById(R.id.track_heading);
         codecChip = findViewById(R.id.codec_chip);
         bitDepthChip = findViewById(R.id.bit_depth_chip);
         sampleRateChip = findViewById(R.id.sample_rate_chip);
@@ -1098,9 +1094,8 @@ public final class MainActivity extends LocaleAwareActivity
 
     private void renderPlayer() {
         if (state == null || !state.hasTrack) {
-            trackTitle.setText(R.string.waiting_title);
-            trackArtist.setText(R.string.waiting_artist);
-            trackAlbum.setText(R.string.waiting_album);
+            trackHeading.render(getString(R.string.waiting_title), getString(R.string.waiting_artist),
+                    getString(R.string.waiting_album));
             setOptionalText(codecChip, null);
             setOptionalText(bitDepthChip, null);
             setOptionalText(sampleRateChip, null);
@@ -1109,9 +1104,9 @@ public final class MainActivity extends LocaleAwareActivity
             durationSeconds = 0;
             return;
         }
-        trackTitle.setText(valueOrFallback(state.title, R.string.unknown_title));
-        trackArtist.setText(valueOrFallback(state.artist, R.string.unknown_artist));
-        trackAlbum.setText(valueOrFallback(state.album, R.string.unknown_album));
+        trackHeading.render(valueOrFallback(state.title, R.string.unknown_title),
+                valueOrFallback(state.artist, R.string.unknown_artist),
+                valueOrFallback(state.album, R.string.unknown_album));
         String codec = metadataFormatter.codec(state);
         String bitDepth = metadataFormatter.bitDepth(state);
         String sampleRate = metadataFormatter.sampleRate(state);

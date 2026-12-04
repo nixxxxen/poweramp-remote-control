@@ -104,41 +104,11 @@
 
     </dev.powerampremote.phone.SquareArtworkFrameLayout>
 
-    <TextView
-        android:id="@+id/track_title"
+    <dev.powerampremote.phone.ComposeTrackHeading
+        android:id="@+id/track_heading"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:ellipsize="end"
-        android:gravity="center"
-        android:maxLines="1"
-        android:text="@string/waiting_title"
-        android:textColor="@color/text_primary"
-        android:textSize="19sp"
-        android:textStyle="bold" />
-
-    <TextView
-        android:id="@+id/track_artist"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:ellipsize="end"
-        android:gravity="center"
-        android:maxLines="1"
-        android:text="@string/waiting_artist"
-        android:textColor="@color/text_secondary"
-        android:textSize="14sp" />
-
-    <TextView
-        android:id="@+id/track_album"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:gravity="center"
-        android:maxLines="1"
-        android:text="@string/waiting_album"
-        android:textColor="@color/text_secondary"
-        android:textSize="12sp" />
+        android:layout_marginTop="6dp" />
 
     <HorizontalScrollView
         android:id="@+id/metadata_chips"
