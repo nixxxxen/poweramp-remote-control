@@ -22,6 +22,18 @@ Client pairing. Current source namespaces and UI terminology are device-neutral.
 
 The repository contains two native Android application modules.
 
+### Unreleased Phone presentation migration
+
+Checkpoint `2f25a89` introduces Kotlin/Compose islands for bottom navigation, mini-player, track
+heading and Queue chrome/list hosting, but retains Java Activities and Queue View rows. It is not
+a complete Compose UI or a published release. `codex/phone-ui-redesign` continues from that
+checkpoint without merging the lyrics branch into main. The agreed target covers all ordinary
+Phone screens in a coherent Compose host, an expanding mini/full player and in-scene Queue,
+retaining services, API and receipt-time playback anchor. The maintainer requested a finished or
+nearly finished transition, not another initial slice. Source research, limitations and parity
+gates are in [`docs/compose-ui.md`](docs/compose-ui.md). Detailed legacy screen paths below remain
+the behavioral baseline, not a requirement to preserve the old Activity layout.
+
 ### Server (`:app`)
 
 The Server runs on the Poweramp device. One started-and-bound `RemotePlaybackService` owns:

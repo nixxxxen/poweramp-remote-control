@@ -16,6 +16,24 @@ SHA-256 digests match the verified local bundle below. Phone includes the connec
 Server is the exact previously published `0.11.0` binary. Earlier Library/Queue signed validation
 is retained separately as historical evidence.
 
+## Complete Phone UI redesign — research and branch (2026-12-04)
+
+The worktree was clean at `2f25a89` (`feat(phone): begin Compose migration with player chrome and
+queue`). `codex/lyrics-prototype` remains at `72c18d5`; `codex/compose-ui` retains the first attempt.
+Created `codex/phone-ui-redesign` from `2f25a89`, preserving both without merging into main.
+
+Inspected current Compose islands, Java Activity state/commands, service replay, enhanced lyrics,
+navigation/build pins and public source implementations in Mochy/Mornye, official Jetcaster and
+Lyrics UI. Pinned sources, proposed architecture and full parity gates are recorded in
+[`docs/compose-ui.md`](docs/compose-ui.md). Target is the complete ordinary Phone UI, not another
+foundation-only slice. Platform interop exceptions must be explicit and narrow. Server/API,
+pairing/transport, caches and the original playback-position anchor remain unchanged.
+
+This task prepared the migration brief, branch and documentation only. No UI/dependency/build
+implementation, Gradle suite, APK build, device visual verdict, merge, tag, release or push is
+claimed. Earlier test counts/artifacts are historical evidence, not fresh verification of the new
+redesign. Published versions remain unchanged.
+
 ## Karaoke fill and vocal labels — unreleased (2026-12-03)
 
 On top of de79dc2 (basic word timing verified by the maintainer). Implemented progressive fill

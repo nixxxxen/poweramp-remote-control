@@ -135,6 +135,24 @@ the player. Work is driven by actual needs; no release dates or next version num
 The UI changes and lyrics below are near-term goals; their exact implementation order is not fixed.
 New suggestions become planned scope only after agreement.
 
+### Complete Compose Phone UI migration — active design scope (2026-12-04)
+
+Continue on `codex/phone-ui-redesign` from saved partial Compose checkpoint `2f25a89`, retaining
+lyrics without merging either branch into main. The maintainer wants all ordinary Phone surfaces
+migrated, or only narrow justified platform/custom-renderer exceptions remaining.
+
+- [x] Preserve the clean checkpoint, create a separate branch, inspect local code and public sources.
+- [x] Record the proposed shell, expanding mini/full player, Queue overlay, service boundaries and
+  full feature parity in [docs/compose-ui.md](docs/compose-ui.md).
+- [ ] Implement unified theme/motion and complete Player, Library, Search, Queue, Settings,
+  Player devices/pairing, About and lyrics presentation while preserving current behavior.
+- [ ] Remove ordinary legacy screen/adapter wrappers; verify continuity, Back/IME/restoration and
+  parity, then document actual checks and remaining exceptions.
+
+This includes the agreed expanding player, not extra Queue mutations, Scoped Search, a new runtime
+or Server/API redesign. Necessary compatible dependencies may be updated; SDK-floor increases,
+feature loss or license changes require a decision. A first slice/build-only result is not complete.
+
 ### Current-track navigation and expanding player — agreed Phone UI changes
 
 - Open the current track's Album or Artist directly from the player; offer the same actions in
@@ -190,7 +208,8 @@ of the expanded feature; this does not close the full matrix. Published versions
   tab-navigation transitions. Implementation is not a completed real-device matrix.
 - [ ] Confirm the new Phone-only presentation on compact screens/large font, timed/plain text,
   rapid toggle/Queue taps, selection and system Back, mini-player/tab returns, recreation and
-  disabled animations. Keep the separate expanding-mini-player redesign deferred.
+  disabled animations. The original lyrics-polish task did not include expanding the mini-player;
+  it is now included in the separately scoped complete Compose migration above.
 
 The feature remains local/read-only, using the same services/API v1/receipt-time anchor. New metadata
 and encoding libraries are Java-only with bounded I/O and included notices; no cloud source, all-files
