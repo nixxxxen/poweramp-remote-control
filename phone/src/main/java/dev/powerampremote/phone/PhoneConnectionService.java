@@ -380,6 +380,7 @@ public final class PhoneConnectionService extends MediaSessionService
             RemoteClientController.Status.SEARCHING;
     private long currentRetryDelayMilliseconds;
     private RemoteState currentState;
+    private String currentStateServerId;
     private boolean lyricsVisible;
     private android.os.Bundle lyricsReadingState;
     private PlaybackUiSnapshot currentPlaybackSnapshot;
@@ -723,6 +724,7 @@ public final class PhoneConnectionService extends MediaSessionService
     @Override
     public void onStateChanged(RemoteState state, long receivedRealtimeMilliseconds) {
         currentState = state;
+        currentStateServerId = controller == null ? null : controller.pairedServerId();
         currentPlaybackSnapshot = PlaybackUiSnapshot.anchor(
                 state,
                 receivedRealtimeMilliseconds
@@ -767,19 +769,16 @@ public final class PhoneConnectionService extends MediaSessionService
         }
         listeners.addIfAbsent(listener);
         listener.onStatusChanged(currentStatus, currentRetryDelayMilliseconds);
-        if (currentState != null) {
-            PlaybackUiSnapshot playbackSnapshot = currentPlaybackSnapshot;
-            listener.onStateChanged(
-                    currentState,
-                    playbackSnapshot == null
-                            ? SystemClock.elapsedRealtime()
-                            : playbackSnapshot.confirmedRealtimeMilliseconds()
-            );
-            if (playbackSnapshot != null) {
-                listener.onPlaybackSnapshot(playbackSnapshot);
-            }
+        // Pairing can change while the host is stopped and before the next device sends a snapshot.
+        PlaybackUiSnapshot playbackSnapshot = currentPlaybackSnapshot;
+        boolean replayPlayback = currentState != null && playbackSnapshot != null
+                && currentStateServerId != null && controller != null
+                && currentStateServerId.equals(controller.pairedServerId());
+        if (replayPlayback) {
+            listener.onStateChanged(currentState, playbackSnapshot.confirmedRealtimeMilliseconds());
+            listener.onPlaybackSnapshot(playbackSnapshot);
         }
-        listener.onArtworkChanged(currentArtwork);
+        listener.onArtworkChanged(replayPlayback ? currentArtwork : null);
         if (controller != null) listener.onLyricsChanged(controller.lyricsServerId(), controller.lyricsSnapshot());
         QueueAddOperation operation = queueAddOperation;
         if (operation != null && !operation.inFlight) {
@@ -994,6 +993,7 @@ public final class PhoneConnectionService extends MediaSessionService
 
     private PendingIntent activityPendingIntent() {
         Intent openIntent = new Intent(this, MainActivity.class)
+                .setAction(MainActivity.ACTION_OPEN_PLAYER)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         return PendingIntent.getActivity(
                 this,

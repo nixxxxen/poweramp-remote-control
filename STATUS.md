@@ -16,23 +16,46 @@ SHA-256 digests match the verified local bundle below. Phone includes the connec
 Server is the exact previously published `0.11.0` binary. Earlier Library/Queue signed validation
 is retained separately as historical evidence.
 
-## Complete Phone UI redesign — research and branch (2026-12-04)
+## Compose Phone UI — unreleased (2026-12-04)
 
-The worktree was clean at `2f25a89` (`feat(phone): begin Compose migration with player chrome and
-queue`). `codex/lyrics-prototype` remains at `72c18d5`; `codex/compose-ui` retains the first attempt.
-Created `codex/phone-ui-redesign` from `2f25a89`, preserving both without merging into main.
+`codex/phone-ui-redesign`, base `ce22d59`. One Compose host now covers Library, Search, Settings,
+Player devices, About, dialogs, mini/full Player, Lyrics and Queue. Existing Phone preferences,
+stable row/occurrence identities, page gates, artwork caches, service-owned lyric retention and
+the receipt-time playback anchor are reused. The legacy Activity navigation, list adapters and
+screen layouts were removed. The camera scanner and Android permission/settings flows retain
+their platform presentation. The Queue sheet dims the stationary player using scene layers.
 
-Inspected current Compose islands, Java Activity state/commands, service replay, enhanced lyrics,
-navigation/build pins and public source implementations in Mochy/Mornye, official Jetcaster and
-Lyrics UI. Pinned sources, proposed architecture and full parity gates are recorded in
-[`docs/compose-ui.md`](docs/compose-ui.md). Target is the complete ordinary Phone UI, not another
-foundation-only slice. Platform interop exceptions must be explicit and narrow. Server/API,
-pairing/transport, caches and the original playback-position anchor remain unchanged.
+The APK and checks for this exact working tree are recorded below. See
+[`docs/compose-ui.md`](docs/compose-ui.md) for the feature-by-feature migration table. Device
+appearance, motion and the paired end-to-end matrix remain open until a Phone and player are
+available. No Server source, API, version or release asset changed.
 
-This task prepared the migration brief, branch and documentation only. No UI/dependency/build
-implementation, Gradle suite, APK build, device visual verdict, merge, tag, release or push is
-claimed. Earlier test counts/artifacts are historical evidence, not fresh verification of the new
-redesign. Published versions remain unchanged.
+### Automated verification and artifact
+
+One clean pinned-wrapper debug run used JDK 21, the local platform 36, and the existing
+external debug-signing configuration. It ran both modules' unit tests, lint and debug packaging.
+The initial Phone lint report identified missing Russian plural forms. Phone-only incremental
+verification passed after correcting the resource and checking the compact metadata layout.
+Server was built only in the combined run.
+
+- Server **174/174** JVM tests in 33 suites. Phone **258/258** JVM tests in 54 suites.
+  Zero failures, errors or skips. Final lint reports for both modules report no issues.
+- Both debug APKs pass APK Signature Scheme v2 and 16 KiB ZIP alignment with SDK Build Tools
+  36.0.0. The expected service types are Server `connectedDevice` and Phone
+  `connectedDevice|mediaPlayback`. Both retain min SDK 26 and compile/target 36.
+- Signed Phone debug APK is `outputs/compose-ui-redesign/phone-debug.apk` (14,385,138 bytes).
+  SHA-256 `5a9f70263e90b716cf5d87eab098a13261427a010538ecacfe8367a7d5884cba`.
+  It keeps `dev.r4remote.poweramp.phone`, `0.8.0` / code 17, the previous permissions and four
+  packaged ABIs. The certificate matches both published Phone 0.8.0 and the earlier Compose
+  preview, which allows in-place installation with the same application data.
+- Server debug metadata retains `dev.r4remote.poweramp`, `0.11.0` / code 14 and the same signer.
+  The published Server APK remains the existing asset. The third-party notice update records
+  Compose/Lifecycle dependencies for the redesign.
+- `git diff --check` passes. ADB reported an empty device list. The visual check, in-place
+  install on hardware, and paired Library/Search → Player → Lyrics/Queue → Back, keyboard,
+  selection, rapid input and screen-off paths remain unverified on devices.
+
+The working tree is based on `ce22d59`. No release, merge, or push was performed.
 
 ## Karaoke fill and vocal labels — unreleased (2026-12-03)
 
@@ -623,12 +646,11 @@ follow-ups do not change the Phone APK-source revision or require another build.
 
 ### Phone presentation
 
-- Bottom navigation contains Player, Library, Search, and Settings. Queue is an auxiliary Player
-  screen rather than a fifth tab.
-- Only tab content animates; bottom navigation and the shared Library/Search/Settings mini-player
-  remain fixed.
-- Composite rows route body tap, long-press selection, overflow action, and Search-history removal
-  independently, including recycled views.
+- Published Phone 0.8.0 has Player, Library, Search and Settings tabs. The unreleased Compose host
+  retains Library, Search and Settings, expands Player from the shared dock, and opens Queue
+  within the player scene.
+- Compose lazy rows route taps, long-press selection and overflow independently, keyed by their
+  exact track or occurrence identity. Search-history removal remains a separate action.
 - English fallback and Russian resources cover screens, dialogs, scanner, accessibility, service
   notification, and metadata formatting. App language is System default, Russian, or English.
 - Settings adds saved transport policy and optional Developer mode/View logs while retaining
@@ -720,8 +742,8 @@ source revision `6bb22a8`. No release-preparation work remains active for this v
 
 Priorities agreed on 2026-11-04:
 
-- Near-term Phone UI: navigate directly to a track's exact Album/Artist; replace the Player tab
-  with upward expansion from the mini-player, preserving the originating browsing state.
+- Near-term Phone UI: verify dock expansion and browse restoration on the redesign branch.
+  Direct navigation from arbitrary tracks to their exact Album/Artist remains separate.
 - Near-term lyrics: validate the implemented format/encoding, artwork-derived typography,
   prefetch/retention and timestamp-row seeking on actual devices; complete the matrix above and
   decide whether additional containers/fields are needed.
@@ -731,8 +753,8 @@ Priorities agreed on 2026-11-04:
 - Multiple players, Server-side client management, and speculative diagnostics expansion are
   deferred. Scoped Search remains for later; transport encryption is useful but not urgent.
 
-The navigation redesign, repeat and timer remain planned only; published Phone `0.8.0` behavior
-has not changed. Lyrics is now an unreleased prototype with the validation boundary above.
+The navigation redesign and lyrics are unreleased. Repeat and timer remain planned. Published
+Phone `0.8.0` behavior is unchanged.
 Other suggestions require discussion.
 
 Future implementation order is maintained in [`ROADMAP.md`](ROADMAP.md); durable architecture and

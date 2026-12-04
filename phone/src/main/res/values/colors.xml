@@ -1,32 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="background">#0C1117</color>
-    <color name="surface">#151C24</color>
-    <color name="surface_high">#202A35</color>
     <color name="text_primary">#F4F7FA</color>
     <color name="text_secondary">#A9B6C4</color>
     <color name="accent">#62D4B3</color>
     <color name="launcher_accent">#8C7CF6</color>
-    <color name="accent_dark">#214E45</color>
-    <color name="warning">#F3C969</color>
-    <color name="error">#FF8A80</color>
-    <color name="primary_icon">#0C1117</color>
-    <color name="chip_green">#5AAE98</color>
-    <color name="chip_green_surface">#2523443C</color>
-    <color name="chip_blue">#729BC7</color>
-    <color name="chip_blue_surface">#25273A50</color>
-    <color name="chip_violet">#9A8BC4</color>
-    <color name="chip_violet_surface">#253B3450</color>
-    <color name="chip_amber">#C1A46A</color>
-    <color name="chip_amber_surface">#25463A25</color>
-    <color name="connection_indicator_surface">#E619222C</color>
-    <color name="connection_indicator_surface_pressed">#F02A3744</color>
-    <color name="connection_indicator_border">#66798A9B</color>
-    <color name="connection_indicator_border_pressed">#8A90A2B4</color>
-    <color name="connection_indicator_connected">#62D4B3</color>
-    <color name="connection_indicator_connecting">#C8A55F</color>
-    <color name="connection_indicator_disconnected">#CF7C74</color>
-    <color name="metadata_chip_surface">#D9151C24</color>
     <color name="metadata_codec_flac">#76B5A8</color>
     <color name="metadata_codec_mp3">#72AFB5</color>
     <color name="metadata_codec_aac">#70A8BC</color>

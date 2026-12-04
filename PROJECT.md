@@ -22,17 +22,14 @@ Client pairing. Current source namespaces and UI terminology are device-neutral.
 
 The repository contains two native Android application modules.
 
-### Unreleased Phone presentation migration
+### Unreleased Compose Phone presentation
 
-Checkpoint `2f25a89` introduces Kotlin/Compose islands for bottom navigation, mini-player, track
-heading and Queue chrome/list hosting, but retains Java Activities and Queue View rows. It is not
-a complete Compose UI or a published release. `codex/phone-ui-redesign` continues from that
-checkpoint without merging the lyrics branch into main. The agreed target covers all ordinary
-Phone screens in a coherent Compose host, an expanding mini/full player and in-scene Queue,
-retaining services, API and receipt-time playback anchor. The maintainer requested a finished or
-nearly finished transition, not another initial slice. Source research, limitations and parity
-gates are in [`docs/compose-ui.md`](docs/compose-ui.md). Detailed legacy screen paths below remain
-the behavioral baseline, not a requirement to preserve the old Activity layout.
+The redesign on `codex/phone-ui-redesign` retains the lyrics and early Compose checkpoints.
+All ordinary Phone screens now share one Kotlin/Compose host, theme and navigation. The mini-player
+expands into the full player with one moving artwork surface. Queue, lyrics, dialogs and secondary
+screens stay in the same scene. ZXing retains its camera Activity. The release version and
+application ID are unchanged. Implementation and verification are recorded in
+[`docs/compose-ui.md`](docs/compose-ui.md) and [`STATUS.md`](STATUS.md).
 
 ### Server (`:app`)
 
@@ -80,152 +77,51 @@ The Phone Client has no Poweramp integration and no server. One started-and-boun
 - one Media3 `MediaSession` exposed to Android System UI, lock screen, and compatible Wear OS
   controllers.
 
-`MainActivity` binds only while visible and remains a playback-only presentation/control surface.
-The shared icon-only bottom navigation opens Player / Library / Search / Settings without restarting
-the service runtime; its selected/pressed states and English/Russian accessibility labels do not
-depend on visible text. The retained entry Activities share one content-transition coordinator:
-their fixed bottom navigation and optional mini-player stay outside the translated content view,
-Activity window animation is disabled for tab requests, and only the outgoing/incoming content
-slides according to the fixed Player / Library / Search / Settings order. A generation gate ignores
-repeat and rapid overlapping requests. `LibrarySearchActivity` owns paged Library browsing, typed
-categorized Search presentation, and its container back stack; its requests go only through the
-bound service/controller. Search headers, per-section **Show more** controls, and local-history rows
-are separate row types and never enter artwork or current-track handling. Tracks, Artists, and
-Albums continue independently; a section append inserts rows before the following header and owns
-its own progress/retry state without resetting the other sections or the live list position.
-Opening a Search Artist/Album snapshots the query, typed result, list offset, and current Library-
-stack depth, switches the same Activity to Library with the existing content-only transition, and
-pushes the normal Library container request. Back trims only that temporary container and restores
-the exact Search presentation; existing Library levels/pages stay resident and no Activity or
-connection runtime is added.
-The Player's lower transport row contains Queue / Previous / Play-Pause / Next / artwork-text toggle.
-The two outer actions have 48 dp targets, Play-Pause remains the 64 dp center, and equal flexible
-gaps fit the five controls within a 320 dp screen without scrolling. Secondary rating/shuffle targets
-are 48 dp too. Queue opens the same auxiliary `QueueActivity`, which keeps Player selected in the unchanged
-four-item bottom navigation and finishes back to the retained Player Activity. Queue binds to the
-same `PhoneConnectionService`, reuses the shared mini-player and Library thumbnail caches, and owns
-its page chain, scroll position, failures, request generation, and selection presentation. Queue
-mutations still run through the existing service/controller; the Activity never enters the Library/
-Search stack, sorting preferences, or Search history.
-Queue is now a vertical, translucent presentation over a stationary blurred Player backdrop. Only
-`queue_content` rises/falls; the backdrop, bottom navigation and mini-player never translate. The
-shared navigation coordinator routes Back, the mini-player and tab exits through one dismissal,
-without tab-enter extras or Activity-window animations. Selection Back still clears selection first.
-Entry can reverse from its current offset, generations reject old completions, and a launch gate
-covers both backdrop preparation and the visible Queue. Recreated Queue does not replay entry;
-stop/dismissal never resets a departing sheet to its initial position. Reduced motion is immediate.
-The backdrop is one ephemeral Player-only snapshot, downsampled to at most 320 × 320 pixels before
-three bounded background blur passes. Navigation/mini-player are excluded from capture. It stays
-fixed while the translucent rounded content moves, works without OEM cross-window-blur support,
-and is released on return/destruction (retained over Queue configuration changes). No disk/cache,
-image analysis, live blur loop or second runtime is added. If capture is unavailable or the process
-is restored without a snapshot, a readable dark background is used until the next ordinary opening.
-Library and Search track rows also consume the service-replayed complete playback snapshot. The
-Phone model exposes `underlyingId` only for the API's `track`, `playlist_entry`, and `queue_entry`
-wire types; under the current Library contract that value is the row's documented underlying
-`folder_files._id`, while container IDs never enter track matching. A static accent indicator is
-shown only when the snapshot identity can be matched exactly: ordinary track/Search rows require
-`trackRealId == underlyingId`; a Queue entry additionally requires
-Queue source category plus exact `trackId == queue._id` and the same underlying ID. Playlist-entry
-rows are not guessed because the current playback snapshot has no separately verified playlist
-container identity. Metadata, list position, artwork, and optimistic play requests are never used
-as substitutes. State-only changes update the visible indicator views without replacing the loaded
-row set or restoring its scroll position. An older installed Server that omits the additive identity
-fields remains compatible and deliberately produces no current-row indicator.
-Loaded Library pages and the current categorized Search result survive same-Server reconnect. Page
-append and status rendering leave the live ListView position alone; only navigation between lists
-restores a saved offset. Page
-failures keep loaded rows visible and stop automatic continuation. A rejected continuation token
-offers an explicit list or section reload instead of silently resetting to page one. Library and
-Search have no fixed total-row ceiling; every HTTP page remains lazy and bounded to `1…100` rows.
-Global Search executes its typed provider selections independently of already loaded Phone/Library
-pages.
-Track-list Library levels additionally expose two compact 48 dp toolbar actions when the connected
-Server advertises sorting: one chooses the criterion and one toggles its human-readable direction.
-The Phone keeps one private selection for each bounded logical view type (All tracks, Artist,
-Album, Folder, Playlist, and the reserved Other track-container type), never one key per provider
-ID. A changed selection invalidates the in-flight generation, clears only that level's page chain,
-starts a new first-page request, and moves that list to the top. These preferences survive Activity
-recreation, reconnect, and rebind without entering `PairingStore` or Search history. An older Server
-without `trackSorting` continues in Poweramp order and shows no sorting actions.
-`PlayerDevicesActivity` owns saved-device diagnostics,
-QR/manual pairing, re-pair/forget actions, and recoverable permission/settings actions.
-`SettingsActivity` persists connection policy and developer-mode preferences in the separate private
-`connection_settings` file and delivers changes through the existing service's private start-command
-path. It also links to the presentation-only `AboutActivity`. No Activity owns or replaces the connection
-runtime. No Activity lifecycle cancels P2P negotiation,
-removes a group, closes the P2P channel, stops NSD, or closes the API WebSocket. The notification's
-explicit Stop action and final service destruction are the teardown paths.
+The Compose `MainActivity` attaches the existing binder while started through `PhoneRuntime`.
+`PhoneViewModel` retains the tab, overlays and dialogs. `BrowseModel` retains Library stacks,
+Search query/sections, selection, and independent list viewports. Loaded pages survive same-Server
+reconnect and configuration changes. Saved instance state restores the routes, query and
+viewport anchors after process recreation, with fresh API pages when needed. The service replays
+the original playback snapshot only for the current pairing.
 
-Library, Search, and Settings include one shared fixed mini-player layout directly above bottom
-navigation. Its common listener/renderer attaches to the existing `PhoneConnectionService` binder
-only for the host Activity lifecycle and consumes the same replayed `RemoteState`,
-`PlaybackUiSnapshot` callback stream, and current artwork as the main Player. It creates no network
-request, artwork cache, palette analysis, position timer, playback model, MediaSession, or service.
-Title, artist, Play/Pause icon, availability, and artwork follow confirmed service state; changing
-`trackIdentity()` clears the previous bitmap before the new artwork callback. A retained snapshot
-remains visible during temporary disconnect with Play/Pause disabled. No snapshot, Forget, or a
-Server change hides it on the next service replay. The body opens the existing Player through the
-same task-stack/navigation path, and Settings starts/binds/unbinds the same service without stopping
-its runtime.
+Library, Search and Settings remain the three primary destinations. The fixed mini-player opens a
+full-height player with shared cover geometry instead of a separate tab. Collapsing restores the
+same browse folder, query, result and scroll. The connection pill and Settings expose Player
+devices independently of playback. Notification entry expands the player. Queue translates up
+over a stationary dimmed player. Selection Back clears the active selection first; another Back
+closes Queue and then collapses the player. Secondary screens return to their caller.
 
-Library/Search track thumbnails use the same service-owned controller and its dedicated artwork
-executor. Only encountered rows are loaded. Decoded bitmaps use a `4 MiB` byte-measured memory LRU;
-downsampled JPEG thumbnails use a `32 MiB` private-cache LRU with a `512 KiB` per-entry ceiling.
-Keys contain only stable paired Server ID plus the allowlisted track-artwork path, never endpoint or
-credential data. One in-flight load is shared for identical keys, row binding and connection
-generations reject late display, corrupt/expired disk entries are discarded, and missing/transient
-failures have bounded retry delays. Entries refresh after six hours (or immediately when the Server
-artwork identity/path changes), survive tab changes and reconnect to the same Server, and are cleared
-by Forget device. Disk access, decoding, downsampling, and encoding stay off the UI thread. The
-52 dp square list views apply one 8 dp outline clip to both thumbnails and placeholders without
-per-bind bitmap processing.
-Visible rows retain their displayed bitmap if it is evicted from the shared memory LRU. Binding
-tokens include the Activity request lifecycle, so an ignored stop-time callback cannot permanently
-block the same row's next load after resume; stale recycled-row deliveries remain rejected.
+Library and Queue use native lazy Compose rows and exact Server identities. Ordinary track rows
+require `trackRealId == underlyingId`; Queue rows additionally match Queue source and the exact
+occurrence ID. Playlist current indicators still require a separately verifiable playlist identity.
+Queue order, page sizes, retry and ordered single/batch Add travel through the existing service.
+A successful Add invalidates only the Queue content generation. Search uses independent
+Tracks/Artists/Albums continuation states. An Artist or Album selected in Search uses its exact
+browse target, and Back restores the Search result and viewport. Empty focused Search shows
+removable local history while the IME is visible.
 
-Artist, album, playlist, and folder rows derive an optional representative cover from the first
-usable artwork among at most six tracks returned by that category's existing direct-track route.
-Only visible category rows start resolution; folder resolution never descends into child folders.
-The lookup reuses an already loaded first container page when available, otherwise requests one
-six-item page, and probes artwork sequentially on the same two-thread thumbnail executor. A
-service-owned 256-entry LRU maps stable Server ID + category type + category ID to the selected
-track-artwork identity; actual image bytes remain solely in the existing `4 MiB`/`32 MiB` cache.
-Selected mappings and candidate hints refresh after six hours, changed candidate hints invalidate a
-stale selection, missing artwork is retried after ten minutes, and transient failures after 15
-seconds. Concurrent resolution for the same category is coalesced, connection/row generations
-reject late display, and Forget device clears both the mapping and image caches.
+Track-list controls use the existing capabilities and private sort selection for each view type.
+Changing sort invalidates the current page chain. Page/section errors keep received rows and
+offer explicit retry or reload when supported. Library, Search and Queue have no overall row cap.
+The existing 4 MiB memory / 32 MiB disk LRU, representative category artwork, bounded resolution
+and connection/binding gates remain authoritative for row artwork. Visible Compose rows keep
+their bitmap while applicable even if the shared memory LRU evicts it.
 
-The main player also owns a presentation-only dynamic artwork theme. It samples the already decoded
-current artwork on a dedicated executor, deterministically selects two or three distinct color
-families, and normalizes them into a bounded dark-interface range. A process-local 12-entry LRU is
-keyed by the stable paired Server identity plus `RemoteState.artworkKey()`; revisions, transient LAN/
-P2P endpoints, Activity rebind, and playback-position updates therefore do not repeat analysis.
-Concurrent requests for one key are coalesced, the cache stores only compact color values, and
-generation checks prevent late results from an older track from changing the current screen.
+The player reuses the process-scoped artwork palette and three-bitmap history, and the same latest
+navigation coordinator for swipe and button track changes. The theme pulls a readable accent from
+artwork, with fixed codec, bit-depth, sample-rate and bitrate colors. Paint and path geometry
+morph play/pause, shuffle and artwork/lyrics at current transition progress. Play/seek, rating,
+shuffle and remote volume stay bound to the same service commands. The progress coordinator
+samples the original receipt-time snapshot in the visible player and reconciles pending seek.
+Lyrics and seek presentation share this sample; ordinary screens and lazy lists step only with
+relevant state changes.
 
-The same player presentation now owns one artwork-navigation coordinator shared by the existing
-Previous/Next buttons and horizontal gestures that begin inside the square artwork container. The
-coordinator keeps only the latest visual intent while every accepted action still sends exactly one
-existing `previous` or `next` command through the bound service. Complete remote snapshots remain
-authoritative: metadata and track identity are never invented optimistically, external track changes
-use a neutral transition, and generation-bound artwork results can update only the latest confirmed
-`trackIdentity()`/`artworkKey()` pair.
-
-The main player also owns small presentation-only motion policies for Previous/Next, Play/Pause,
-Like/Dislike, Shuffle, artwork/text, and playback progress. Play/Pause, Shuffle and artwork/text use custom tint-aware Drawables
-whose internal glyph geometry morphs; Previous/Next nudge in the requested direction; and Like and
-Dislike wrap only their vector glyphs in one bounded pulse. Animated playback buttons use rounded
-pressed-state surfaces instead of a foreground ripple, while padding and touch targets stay fixed.
-The policies remember confirmed remote values, ignore duplicate renders, retarget one active
-animator from its current progress, and apply replay/disabled-animation state immediately.
-
-The right top-bar action remains the direct entry to `PlayerDevicesActivity`, but its compact pill
-now summarizes the existing controller status as LAN, Wi-Fi Direct, Connecting, or Disconnected.
-It is callback-driven from the existing `PlayerDeviceSnapshot`/`RemoteClientController.Status` and
-never exposes endpoint, API, or Server diagnostics on the player. The four metadata chips retain
-their formatted text while a pure raw-value policy selects fixed muted codec, bit-depth, sample-rate,
-and bitrate families. Those styles are cached per Activity and never depend on the artwork palette.
+Player devices, Settings, About and dialogs use the same scene and theme. QR scanner and manual
+token submissions keep the private start-command handoff. Transport choices and Developer mode
+use the existing private preference store; developer logs use the existing process buffer.
+Locale changes update presentation while the runtime and saved pairing persist. The scanner
+uses its existing ZXing Activity and real Android approval and permission flows remain
+platform-owned.
 
 The Phone does not play or decode audio and never changes its own volume. The custom player forwards
 play, pause, previous, next, and seek to API v1, while metadata, artwork, playback state, duration,
@@ -873,8 +769,8 @@ in-flight batch; it does not turn an ambiguous network failure into a retry. A s
 marks Queue content dirty; an active or retained Queue screen discards its old tokens and reloads
 page one.
 
-Queue rows reuse rounded artwork, title/artist/album/duration typography, the shared
-mini-player, safe insets, and localized loading/empty/permission/provider/retry presentation. Queue
+Queue rows reuse rounded artwork, title/artist/album/duration typography, safe insets, and
+localized loading/empty/permission/provider/retry presentation. Queue
 has no sorting, removal, clearing, reorder, or Play Next controls. Servers that omit
 `queueCapabilities.add` retain all read/play behavior and show no add controls.
 
@@ -1250,32 +1146,21 @@ an explicit end. Speaker prefixes v1: and v2: are removed on timed rows; only ex
 is presented as smaller backing text through the optional backingText field. It attaches to
 the preceding primary row or its inline primary row and does not create its own karaoke clock.
 Malformed or excessive timing falls back to readable lines. Identical row times still merge.
-The Phone uses its existing extrapolated playback anchor and clips the active text across the
-timed fragment instead of changing text/layout on every tick. Reduced motion keeps a discrete
+The Phone samples its existing extrapolated playback anchor and clips the active text across the
+timed fragment in the draw phase. Reduced motion keeps a discrete
 highlight. The source clock remains second-granularity; line-tap seek is unchanged.
 Both APKs still target the same min/target/compile SDKs, but Gradle now needs JDK 21 to consume
 the official Accompanist JVM artifact.
 
-The 48 dp artwork/text toggle in the lower transport row cross-fades separate surfaces in the same flexible region. Its
-four text strokes continuously morph into an artwork frame/detail through the existing
-ControlMotionDrawables/MotionImageButton infrastructure. Rapid taps reverse the one animator from
-its current geometry; replay applies the actual endpoint without a false transition, stop/detach
-settles motion and disabled animations apply immediately. Selected, state and action descriptions
-follow the actual local mode, not animation completion. This never starts a new read of ready text.
-Text mode
-makes the entire artwork surface invisible: image, background, frame, shadow and clipping. Lyrics
-draw directly on the existing Player theme without moving controls, seek or volume. Active phrases
-use 24–32 sp base type, respecting system font scale; surrounding rows use a smaller .76 scale,
-past rows gray. The existing cached ArtworkPalette hue is lifted into a bright pastel rather than
-mixed 84% into gray. A pure contrast guard lifts it further where necessary against the conservative
-dark-theme envelope; missing artwork uses a light neutral. No per-line palette extraction occurs. Text wraps, never ellipsizes.
-Only visible row styles/scroll change at phrase boundaries, not the entire adapter on every tick.
-Manual scroll suspends following until Current line; plain text has no invented timing/follow
-button. Reduced motion settles immediately. Both scrollbars and fast-scroll indicators are disabled
-only on the lyrics list; touch/fling/follow and timed-row seek remain. A separate wrapping footer
-shows **Lyrics are not synchronized** / **Текст не синхронизирован** only for ready plain text,
-never loading/error/absence or synchronized text before its first timestamp. It cannot overlay rows
-or the follow/retry controls. Source and format captions remain absent.
+The 48 dp artwork/text toggle morphs its internal strokes between the image and text shapes.
+Lyrics replace the artwork square in the same stage. The Compose lazy list renders plain text,
+timed lines and Enhanced LRC with the artwork-derived active accent and separate smaller backing
+text. Timed text follows the current line until manual scrolling; **Current line** resumes
+following. A cached Android Canvas drawing leaf measures each visible line and clips the colored
+foreground through the active timed fragment. The position is read in the draw phase for active
+karaoke. With system motion disabled, fragment highlights settle in discrete steps. Only ready
+plain text shows the unsynchronized notice. The renderer omits scrollbars and source/format
+captions.
 
 RemoteClientController prefetches only the confirmed current positive track even with artwork
 selected or Main closed. A dedicated bounded executor separates reads from controls/artwork/Library.

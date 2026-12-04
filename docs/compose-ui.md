@@ -1,12 +1,51 @@
 # Phone UI migration
 
-The app remains a remote for the DAP, not a local audio player. Preserve its artwork-driven
-palette, localized controls and information hierarchy, and change the feel of their transitions.
-The original `codex/compose-ui` checkpoint is `2f25a89`, based on lyrics checkpoint `72c18d5`.
-On 2026-12-04 the tree was already clean; `codex/phone-ui-redesign` was created from `2f25a89`,
-preserving both without merging into main. No Server, API, connection, pairing, MediaSession,
-playback clock, or lyrics format changes belong to this migration. The target below is planned,
-not an assertion that the first slice is a completed new UI.
+The complete migration is on `codex/phone-ui-redesign` at base `ce22d59`. The branch retains
+the enhanced-lyrics checkpoint `72c18d5` and first Compose slice `2f25a89`. The installed
+application ID, private preferences, request formats, services and release version numbers are
+retained.
+
+## Interface
+
+The library uses a neutral dark surface, large section titles, and compact rows or category
+cards. The same spacing, typography, 48 dp actions and selection states carry through Search,
+Queue and settings. The current cover supplies a contrast-checked accent and the background
+colors of the expanded player. File metadata keeps its fixed colors. The same measured artwork
+moves between the mini-player and the full player as the surface expands, and recedes into the
+lyrics pane. Buttons morph continuously and the Queue sheet rises over a dimmed, stationary
+player. Compose transitions use the system animation duration scale.
+
+Library is the default landing screen. Its pairing card and connection pill lead to Player
+devices, which is also reachable from Search, Settings and the full player. With a saved player
+and no current track, the dock opens the idle player so its available controls and Queue remain
+reachable. A notification opens the full player on the existing host. While reconnecting, the
+dock retains available metadata, the status changes, and remote controls wait for confirmation.
+
+Library, Search and Settings keep independent viewports. Back closes the focused dialog, then
+the secondary screen if one is covering the player, clears visible selection, closes Queue,
+collapses the player, and finally pops a Library level. Platform Back dismisses the IME first.
+Search Artist/Album opens the exact provider container on a temporary Library stack; returning
+restores the original result, sections, query and scroll. The Queue sheet holds its own viewport.
+
+## Migration and checks
+
+| Capability | New surface or action | Migration state | Verification |
+| --- | --- | --- | --- |
+| Artwork, cover palette and Previous/Next gestures | Shared cover, drag preview and transport row | Compose geometry with original navigation coordinator and bounded bitmap/palette caches | Square endpoint and intermediate geometry tests, swipe thresholds, cached-neighbor and stale-delivery suites. Physical motion open. |
+| Play/Pause, seek, volume, ratings 0–5, Like/Dislike, shuffle and metadata | Player and mini-player; rating dialog and volume slider | Compose controls and original glyph paths redrawn at transition progress; receipt-time playback position and device volume commands | Pending target reversal, snapshot/seek, metadata and command suites. Physical tap/drag and lock screen open. |
+| Categories, hierarchy, sorting and long Library paging | Library categories and lazy track/container rows | Existing page chain and sort store, stable track and occurrence keys, thumbnail caches, selection and Add | Library parsing, sort, current-track, thumbnail and selection contracts. Device scroll and large font open. |
+| Categorized Search and keyboard history | Search input, Tracks/Artists/Albums sections, show more/retry and removable recent queries | Independent section continuations, query gates, exact container routing, retained viewports | Grouped result merge, history, exact Search origin and stale-response suites. Device IME and full navigation path open. |
+| Queue order, repeated occurrences, play, reload and Add | Vertical Queue, occurrence-keyed lazy rows, row menu and selection toolbar | Original exact targets and content generation, partial batch outcome, retained viewport | Queue request, identity, presentation and add contracts. Device rapid Back/reopen and position checks open. |
+| Plain/LRC/Enhanced LRC, backing vocals and line seek | Player lyrics pane, manual scroll and Current line action | Compose lazy rows and accessible text; cached Canvas text layout/fragment paths, service-owned prefetch and retention | Timing, line seek, palette/contrast, plain notice and lyrics state suites. Physical passage transitions and screen-off open. |
+| Language, transport, developer mode and logs | Settings and Compose dialogs | Original private stores, diagnostic buffer and service preference notifications | Localization and transport/pairing JVM suites. OEM permission and Settings flows open. |
+| QR/manual pairing, re-pair, forget, diagnostics | Player devices, Compose confirmation/token dialogs and ZXing scanner | Private binder-independent pairing handoff; Activity result, Android permission and settings surfaces | Pairing request/replay/orientation suites and manifest. Camera, permission and update on handset open. |
+| About and notification entry | Compose About and full-player deep entry | Package version, API, license and existing repository/notices links | APK metadata and source entry point. Physical notification entry open. |
+
+The only View-based presentation is the ZXing camera scanner. Android owns permission prompts,
+system settings and the IME. Compose owns the lyric list, measurement lifecycle, scroll, and
+semantics. The small Canvas drawing leaf uses Android `StaticLayout` for word clipping and
+bidirectional wrapping. Queue uses an in-scene scrim and tinted panel, replacing the transient
+bitmap capture and blur that served the separate Activity window.
 
 ## References and decisions
 
@@ -29,8 +68,7 @@ not an assertion that the first slice is a completed new UI.
 - See [Compose migration guidance](https://developer.android.com/develop/ui/compose/migrate/strategy)
   and [shared elements](https://developer.android.com/develop/ui/compose/animation/shared-elements).
   Mini/full artwork should eventually live in the same scene because View-to-Compose shared
-  elements are not available. Keep the existing bounded bitmap blur for now; avoid a live blur
-  dependency or an Android SDK floor change.
+  elements are unavailable. The in-scene Queue uses a scrim and a tinted sheet across the full SDK range.
 
 ## Historical first slice — checkpoint 2f25a89
 
@@ -45,7 +83,7 @@ retry, selection, and commands. The queue is still an auxiliary activity in this
 motion uses a retargetable spring over a stationary backdrop; the existing Back and destination
 gate remains authoritative and reduced motion settles immediately.
 
-## Verification and paired preview
+## Historical verification of the first slice
 
 JDK 21, Kotlin and Compose compiler 2.2.21, Compose BOM 2025.10.01, Android SDK 36,
 minimum API 26. Both JVM suites passed (174 Server, 260 Phone), both lint tasks completed
@@ -58,22 +96,14 @@ Local ignored files for an in-place comparison:
 - outputs/compose-ui-baseline-72c18d5/phone-debug.apk
 - outputs/compose-ui-preview/phone-debug.apk
 
-## Remaining migration and parity gates
+## Visual verification
 
-| Surface | Plan | Must keep |
-| --- | --- | --- |
-| Player + mini-player | One persistent Compose scene, a shared artwork node and sheet anchors. Adapt confirmed snapshots and commands, not a second player model. | Cover swipes; artwork colors; title/artist/album and metadata; seek, volume, rating, like/dislike, shuffle; device availability; mini controls; accessibility. |
-| Queue | Move the existing list/commands to the persistent scene as an overlay; retain occurrence IDs and lazy list state. | Press Back mid-open then reopen; paginate, select, enqueue, retry and restore the exact scroll position; no duplicate command or stale page. |
-| Lyrics | Embed the existing LyricsPanel when first migrating the player, then compare any new renderer against it. | Plain, line and word sync; separate backing text; shared clock; seek, pause, scroll/restore and reduced motion. |
-| Library + Search | Stateful Compose navigation with stable list keys and separate list/query viewports. | Search cancellation, filters, artist/album/playlists/folders, pagination, current-track indicator, multi-select and add. |
-| Settings and pairing | Adapt persisted preferences and existing device actions. Keep QR and platform permission flows separate until exercised. | Same app ID/disk state, manual connection and QR pairing, transport and recovery, existing EN/RU strings, retention and accessibility. |
-| Backend and external surfaces | No migration planned. | Keep Poweramp intent handling, Server APK, Web UI, remote service, MediaSession/notification/watch controls, caches and API v1. |
-
-When testing performance, use the same queue and playback on the same handset in two release-like
-builds. Open, press Back during motion, reopen immediately, scroll and add one known track.
-Record visual continuity, actual tap behavior and whether reduced motion settles in one frame.
-[FrameTimingMetric](https://developer.android.com/topic/performance/benchmarking/macrobenchmark-metrics)
-can compare the P95/P99 frame overrun on Android 12+ if a numerical comparison is useful.
+On a paired phone, drill into Library and Search while retaining the original viewport. Expand
+the dock, open lyrics and Queue, clear selection with Back, then collapse to the same viewport.
+Exercise faster taps, artwork swipes, section continuation, the IME and disabled system animations.
+Check high font scale and a short window, including the scrollable compact control deck.
+Compare physical frame timing in equivalent builds when numerical measurements are needed.
+See [FrameTimingMetric](https://developer.android.com/topic/performance/benchmarking/macrobenchmark-metrics).
 
 ## Source audit — 2026-12-04
 
@@ -114,59 +144,36 @@ does not provide View-to-Compose shared elements. A mini-player Compose island c
 morph into an artwork View in another Activity: use a common Compose scene/transition scope or
 implement measured geometry independently. This does not require rewriting the backend.
 
-## Repository audit and complete migration target
+## Implementation boundaries
 
-At `2f25a89`, five `AbstractComposeView` components sit in the old Activities; several create
-separate MaterialThemes. `ComposeQueueList` is LazyColumn around BaseAdapter `getView()` rows in
-AndroidView, not a native Compose Queue. Main (1666 lines), LibrarySearch (2182), Queue (928),
-Settings, Player devices and About still own presentation/screen state. Counts are an audit
-snapshot, not performance evidence. No physical visual/performance verdict is claimed.
+`MainActivity` owns the platform result launchers and host lifecycle. `PhoneViewModel` holds
+routes and dialogs. `BrowseModel` owns the navigation stack, list/query viewports, observable
+pages and request gates. `PlayerModel` adapts playback, palette, local control targets and lyrics
+reading. `PhoneRuntime` attaches one listener while the Activity is started. Compose collects
+connection state with lifecycle awareness. The service replays the original playback snapshot
+only for the current paired Server. The player samples the snapshot through the existing
+progress coordinator. Active lyric drawing reads this sample in the draw phase, the seek leaf
+reads it at frame rate, and the elapsed label changes by second. Sampling pauses outside the
+visible full-player scene or while the host is stopped.
 
-Target one native Kotlin/Compose presentation host and app theme, Library/Search/Settings routes,
-a persistent mini/full player scene, and coordinated Queue/device/secondary surfaces. Scanner and
-system permission flows may remain separate. Extract Activity screen state into presentation
-holders; reuse pagers, request/identity gates, preferences and commands. A lifecycle-aware service
-adapter exposes immutable models/actions and replays the original PlaybackUiSnapshot unchanged.
-It must not issue commands, restart work or re-anchor playback as a recomposition side effect.
+Native rows reuse the original track and representative artwork requests and caches. Selection,
+play targets and Queue entries retain occurrence IDs. Search and Library remain lazy API v1
+reads with the existing Server normalization, paging and generation contracts. New navigation
+uses the provider IDs already returned with Search containers. Direct links from arbitrary
+tracks to exact Album/Artist IDs remain a separate capability.
 
-Replace the Player tab with upward expansion from mini-player; collapse/Back returns to the exact
-browse/query/scroll state. Keep mini Play/Pause. Define unpaired/empty/disconnected launch behavior
-before removing the tab: Library is a reasonable default and Player devices must remain reachable
-without any mini-player. Queue becomes an in-scene vertical surface, not another task-stack hop.
-Define Back priorities for modal/selection/Queue/player/browse layers explicitly.
+The reviewed [Accompanist Lyrics UI API](https://accompanist.docs.mocharealm.com/lyrics-ui/use/)
+accepts an external position, row actions, timed syllables and accompaniment data. Its
+[published 2.0.0 metadata](https://central.sonatype.com/artifact/com.mocharealm.accompanist/lyrics-ui/2.0.0)
+uses Kotlin 2.4.10. Adopting it would add a model conversion and require checking a newer consumer
+toolchain. The existing time/UTF-16 segment model and Canvas clipping already cover the required
+formats and backing vocals. The in-repo renderer measures a visible row at its current width
+and font scale, caches the active fragment paths, and suspends the smooth sweep with reduced
+motion.
 
-Create coherent typography, spacing, shapes, artwork-derived contrast-safe colors, component states
-and motion tokens before migrating all screens. Preserve this remote's identity, not a reference's
-assets or its local/streaming features. Glyph morphs, shared artwork, metadata, sheets and list
-transitions need deliberate behavior, not a generic fade applied everywhere.
-
-Keep high-frequency progress/karaoke separate from navigation/list state. Read motion in appropriate
-draw/layer/layout scopes, cache text measurement/paint resources, render visible content, and sample
-the existing anchor rather than integrating another clock. Preserve pending seek/manual follow.
-Existing bitmap/palette/thumbnail caches remain owners; a new image composable must not introduce
-parallel network loads or credential-bearing keys. Retain API 26 with bounded graphics fallbacks.
-
-### Completion boundary agreed on 2026-12-04
-
-The maintainer explicitly requests a finished or nearly finished transition, not another foundation,
-showcase Player or partial chrome slice. Internal stages are allowed; they are not the stopping
-condition. All ordinary screens/routes must reach the new presentation, including Library, Search,
-Queue, Player, lyrics, Settings, Player devices, dialogs/logs and About. Use native Compose list rows,
-not BaseAdapter/ListView wrappers. Any retained View must be a named narrow platform/custom-drawing
-leaf with a reason, not a whole old screen or LyricsPanel/ListView hidden under AndroidView.
-
-In addition to the earlier parity table, preserve independent categorized Search continuations,
-normalization/typos/structured queries, Search-to-container-and-Back state, keyboard-gated removable
-history, long paging/sorting, exact current/Queue occurrence identity, duplicate/batch additions,
-selection-first Back, all playback/volume/rating/shuffle/metadata controls, plain/timed/Enhanced LRC
-word fill and backing vocals, prefetch/ready retention, row seek, notice/follow behavior, Settings
-language/transport/logs, QR/manual pairing, re-pair/forget and notification entry. No unsupported
-Remove/Clear/Reorder/Play Next actions. Keep EN/RU, insets/IME, 48 dp targets, compact/large-font
-layouts, accessibility, reduced motion and screen-off/rebind/recreation/service independence.
-
-Necessary compatible dependency updates are allowed. SDK-floor/architecture/license changes or
-feature removal require a concrete decision, not an assumption. Check actual full UI continuity
-and behavior, then run required pinned-wrapper verification once; a successful debug build is not
-proof of smoothness. Do not benchmark unoptimized debug against optimized release. If no device is
-available, leave visual checks open. Update implementation/evidence gates honestly; no merge,
-release or push is authorized. The current task only researches/prepares this migration.
+Kotlin/Compose compiler 2.2.21, BOM 2025.10.01, AGP 8.13.2, Gradle 8.14.3, JDK 21, API 26 minimum
+and compile/target 36 are retained. The host declares Activity Compose 1.13.0 and Lifecycle
+Compose/ViewModel 2.9.4 for state collection and retention. The Compose compiler follows the
+Kotlin version independently of the BOM. AGP 8.13 supports API 36 and the pinned wrapper.
+See [Compose BOM](https://developer.android.com/develop/ui/compose/bom) and
+[AGP compatibility](https://developer.android.com/build/releases/agp-8-13-0-release-notes).

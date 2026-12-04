@@ -52,34 +52,13 @@
 
         <activity
             android:name="dev.powerampremote.phone.MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <activity
-            android:name="dev.powerampremote.phone.PlayerDevicesActivity"
-            android:exported="false" />
-
-        <activity
-            android:name="dev.powerampremote.phone.SettingsActivity"
-            android:exported="false" />
-
-        <activity
-            android:name="dev.powerampremote.phone.LibrarySearchActivity"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name="dev.powerampremote.phone.QueueActivity"
-            android:exported="false"
-            android:theme="@style/Theme.PowerampRemotePhone.Queue" />
-
-        <activity
-            android:name="dev.powerampremote.phone.AboutActivity"
-            android:exported="false" />
 
         <activity
             android:name="dev.powerampremote.phone.QrScannerActivity"

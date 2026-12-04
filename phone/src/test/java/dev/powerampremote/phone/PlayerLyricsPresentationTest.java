@@ -1,18 +1,6 @@
 package dev.powerampremote.phone;
 
 import org.junit.Test;
-import org.w3c.dom.Element;
-import org.w3c.dom.Node;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
-import javax.xml.parsers.DocumentBuilderFactory;
-
 import static org.junit.Assert.*;
 
 public final class PlayerLyricsPresentationTest {
@@ -77,72 +65,6 @@ public final class PlayerLyricsPresentationTest {
         assertEquals(ControlMotionPolicy.Mode.NONE, mode.update(true, false, true, true, .51f).mode);
         assertEquals(ControlMotionPolicy.Mode.IMMEDIATE, mode.update(false, false, true, false, .51f).mode);
         assertEquals(ControlMotionPolicy.Mode.IMMEDIATE, mode.update(true, true, false, true, .51f).mode);
-    }
-
-    @Test public void fiveControlsFitA320DpScreenWithFixedTargetsAndACenteredPrimary() throws Exception {
-        Element main = resource("layout/activity_main.xml");
-        Element controls = find(main, "@+id/transport_controls");
-        assertNotNull(controls);
-        assertNull(find(find(main, "@+id/player_visual_region"), "@+id/lyrics_toggle"));
-        Map<String, Integer> dimensions = new HashMap<>();
-        for (Node node = resource("values/dimens.xml").getFirstChild(); node != null; node = node.getNextSibling()) {
-            if (node instanceof Element) dimensions.put("@dimen/" + ((Element) node).getAttribute("name"), dp(node.getTextContent()));
-        }
-        List<String> order = new ArrayList<>();
-        int totalWidth = 0, primaryWidth = 0;
-        for (Node node = controls.getFirstChild(); node != null; node = node.getNextSibling()) {
-            if (!(node instanceof Element)) continue;
-            Element button = (Element) node;
-            if (!button.hasAttribute("android:id")) continue;
-            String id = button.getAttribute("android:id");
-            order.add(id);
-            String width = button.getAttribute("android:layout_width");
-            String height = button.getAttribute("android:layout_height");
-            int resolved = width.startsWith("@dimen/") ? dimensions.get(width) : dp(width);
-            assertTrue(resolved >= 48);
-            assertTrue((height.startsWith("@dimen/") ? dimensions.get(height) : dp(height)) >= 48);
-            totalWidth += resolved;
-            if (id.equals("@+id/play_pause_button")) primaryWidth = resolved;
-            else assertTrue(resolved < dimensions.get("@dimen/transport_primary_size"));
-        }
-        assertEquals(List.of("@+id/queue_button", "@+id/previous_button", "@+id/play_pause_button",
-                "@+id/next_button", "@+id/lyrics_toggle"), order);
-        assertEquals(64, primaryWidth);
-        assertTrue(totalWidth <= 320 - 2 * dimensions.get("@dimen/screen_padding"));
-        assertEquals(268, totalWidth); // Symmetric widths + four equal-weight gaps keep Play centered.
-    }
-
-    @Test public void queueChromeIsOutsideTheMovingContent() throws Exception {
-        Element queue = resource("layout/activity_queue.xml");
-        Element content = find(queue, "@+id/queue_content");
-        assertNotNull(content);
-        List<String> chrome = new ArrayList<>();
-        for (Node node = queue.getFirstChild(); node != null; node = node.getNextSibling()) {
-            if (node instanceof Element && "include".equals(node.getNodeName())) {
-                chrome.add(((Element) node).getAttribute("layout"));
-            }
-        }
-        assertEquals(List.of("@layout/mini_player", "@layout/bottom_navigation"), chrome);
-        assertEquals(0, content.getElementsByTagName("include").getLength());
-    }
-
-    private static int dp(String value) { return Integer.parseInt(value.trim().replace("dp", "")); }
-
-    private static Element resource(String name) throws Exception {
-        Path root = Path.of("src/main/res");
-        if (!Files.isDirectory(root)) root = Path.of("phone/src/main/res");
-        return DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(root.resolve(name).toFile()).getDocumentElement();
-    }
-
-    private static Element find(Element root, String id) {
-        if (id.equals(root.getAttribute("android:id"))) return root;
-        for (Node node = root.getFirstChild(); node != null; node = node.getNextSibling()) {
-            if (node instanceof Element) {
-                Element found = find((Element) node, id);
-                if (found != null) return found;
-            }
-        }
-        return null;
     }
 
     private static RemoteLyrics lyrics(String kind, String lines) {

@@ -37,10 +37,10 @@ Poweramp and Max MP do not sponsor or endorse Poweramp Remote.
 
 The Server and Phone Client include the following direct runtime dependencies:
 
-- AndroidX Activity 1.13.0;
+- AndroidX Activity and Activity Compose 1.13.0 (Phone presentation);
 - AndroidX Compose UI, Animation and Foundation 1.9.4 (Phone presentation);
 - AndroidX Compose Material3 1.4.0 (Phone presentation);
-- AndroidX DynamicAnimation 1.1.0 (Phone queue-panel motion);
+- AndroidX Lifecycle Runtime Compose and ViewModel 2.9.4 (Phone presentation);
 - AndroidX Media3 Common, Session, Decoder, Container and Extractor 1.10.1;
 - mp4parser isoparser 1.9.56 (Server lyrics atom framing);
 - Gagravarr VorbisJava Core 0.8 (Server Ogg packet framing);

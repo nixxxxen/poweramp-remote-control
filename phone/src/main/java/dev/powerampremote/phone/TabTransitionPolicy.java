@@ -1,9 +1,9 @@
 package dev.powerampremote.phone;
 
-/** Pure ordering contract for the four primary Phone tabs. */
+/** Pure ordering contract for the three primary Phone tabs. */
 final class TabTransitionPolicy {
     private static final int FIRST_TAB_INDEX = 0;
-    private static final int LAST_TAB_INDEX = 3;
+    private static final int LAST_TAB_INDEX = 2;
 
     enum Direction {
         NONE,

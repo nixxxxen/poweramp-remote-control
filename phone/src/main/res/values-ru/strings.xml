@@ -38,7 +38,6 @@
     <string name="connection_switch_failed">Не удалось использовать выбранное соединение. Восстанавливаем доступное подключение.</string>
     <string name="connection_waiting_approval">Ожидание системного подтверждения подключения</string>
     <string name="connection_server_unavailable">Нет доступного Server. Поиск работающего подключения.</string>
-    <string name="open_main_menu">Открыть главное меню</string>
     <string name="settings">Настройки</string>
     <string name="about">О приложении</string>
     <string name="back">Назад</string>
@@ -69,7 +68,12 @@
     <string name="add_to_queue_success">Добавлено в очередь</string>
     <string name="add_to_queue_result">Добавлено в очередь: %1$d из %2$d</string>
     <string name="add_to_queue_error">Не удалось добавить в очередь</string>
-    <string name="selection_count">Выбрано: %1$d</string>
+    <plurals name="selection_count">
+        <item quantity="one">Выбран %1$d трек</item>
+        <item quantity="few">Выбрано %1$d трека</item>
+        <item quantity="many">Выбрано %1$d треков</item>
+        <item quantity="other">Выбрано %1$d трека</item>
+    </plurals>
     <string name="selection_add_queue_description">Добавить выбранные треки в очередь</string>
     <string name="selection_close_description">Снять выделение</string>
     <string name="selection_limit">За один раз можно выбрать не более 100 треков</string>
@@ -107,9 +111,7 @@
     <string name="library_reload">Обновить список</string>
     <string name="library_play_error">Не удалось запустить этот элемент.</string>
     <string name="library_unknown_item">Без названия</string>
-    <string name="library_duration">%1$s</string>
     <string name="library_current_track">Текущий трек</string>
-    <string name="library_sort_choose">Выбрать сортировку треков</string>
     <string name="library_sort_by">Сортировка: %1$s</string>
     <string name="library_sort_dialog_title">Сортировать треки по</string>
     <string name="library_sort_default">Порядок Poweramp</string>
@@ -139,7 +141,6 @@
     </plurals>
     <string name="mini_player_open_description">%1$s, исполнитель: %2$s. Открыть Плеер</string>
     <string name="mini_player_controls_unavailable">Управление воспроизведением недоступно без соединения</string>
-    <string name="mini_player_action_unavailable">Действие «%1$s» недоступно без соединения</string>
     <string name="settings_open_about">О Poweramp Remote</string>
 
     <plurals name="library_track_count">
@@ -159,7 +160,6 @@
     <string name="about_version_name">Версия: %1$s</string>
     <string name="about_version_code">Код версии: %1$d</string>
     <string name="about_local_api">Локальный API: v1</string>
-    <string name="about_repository_label">Публичный репозиторий</string>
     <string name="about_open_repository">Открыть публичный репозиторий</string>
     <string name="about_license">Лицензия: MIT</string>
     <string name="about_open_third_party">Открыть уведомления о стороннем ПО</string>
@@ -177,7 +177,6 @@
     <string name="connection_indicator_description_disconnected">Не подключено. Открыть устройства воспроизведения</string>
     <string name="no_player_devices">Нет сохранённых устройств воспроизведения. Используйте одноразовый QR-код или вручную введите Bearer-токен с Сервера.</string>
     <string name="device_connected">Подключено</string>
-    <string name="device_disconnected">Не подключено</string>
     <string name="transport_lan">LAN</string>
     <string name="transport_wifi_direct">Wi-Fi Direct</string>
     <string name="transport_none">Нет активного соединения</string>
@@ -234,17 +233,13 @@
     <string name="runtime_status_error">Ошибка подключения</string>
 
     <string name="waiting_title">Нет текущего трека</string>
-    <string name="waiting_artist">Запустите Poweramp на устройстве воспроизведения</string>
-    <string name="waiting_album">Состояние обновится через WebSocket</string>
     <string name="unknown_title">Без названия</string>
     <string name="unknown_artist">Неизвестный исполнитель</string>
     <string name="unknown_album">Неизвестный альбом</string>
     <string name="album_art_description">Обложка текущего трека</string>
     <string name="playback_position">Позиция воспроизведения</string>
     <string name="playback_position_value">%1$s из %2$s</string>
-    <string name="elapsed_placeholder">0:00</string>
     <string name="lyrics_unsynchronized">Текст не синхронизирован</string>
-    <string name="duration_placeholder">0:00</string>
     <string name="remote_volume_description">Громкость на устройстве с Poweramp</string>
     <string name="volume_value">%1$d/%2$d</string>
     <string name="volume_value_placeholder">0/0</string>
@@ -319,4 +314,5 @@
         <item>4 звезды · 4/5</item>
         <item>Нравится · 5/5</item>
     </string-array>
+    <string name="player_collapse">Свернуть плеер</string>
 </resources>

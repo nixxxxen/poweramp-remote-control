@@ -43,7 +43,7 @@ final class TrackSelection {
         selected.clear();
     }
 
-    private static String key(LibraryPlayTarget target) {
+    static String key(LibraryPlayTarget target) {
         if (target == null) throw new IllegalArgumentException("Missing track identity");
         if ("track".equals(target.type) && target.id != null) {
             return "track:" + target.id;

@@ -135,42 +135,26 @@ the player. Work is driven by actual needs; no release dates or next version num
 The UI changes and lyrics below are near-term goals; their exact implementation order is not fixed.
 New suggestions become planned scope only after agreement.
 
-### Complete Compose Phone UI migration — active design scope (2026-12-04)
+### Compose Phone UI — implemented on the redesign branch
 
-Continue on `codex/phone-ui-redesign` from saved partial Compose checkpoint `2f25a89`, retaining
-lyrics without merging either branch into main. The maintainer wants all ordinary Phone surfaces
-migrated, or only narrow justified platform/custom-renderer exceptions remaining.
+- [x] Use one Kotlin/Compose host and theme for Library, Search, Settings, Player devices, About,
+  the shared mini/full player, lyrics and Queue. Remove the old Activity navigation and View rows.
+- [x] Preserve selection-first Back, independent browse/query viewports, settings, and pairing
+  handoff. Expose Player devices from the idle/unpaired landing state.
+- [x] Make the mini-player expand upward with shared cover geometry and collapse to its originating
+  view. Queue opens within that scene and has its own viewport.
+- [ ] Verify device visuals and motion, large font/IME/cutouts, rapid reversals, Queue and lyrics,
+  notification entry, pairing and screen-off recovery with a paired Phone and player.
 
-- [x] Preserve the clean checkpoint, create a separate branch, inspect local code and public sources.
-- [x] Record the proposed shell, expanding mini/full player, Queue overlay, service boundaries and
-  full feature parity in [docs/compose-ui.md](docs/compose-ui.md).
-- [ ] Implement unified theme/motion and complete Player, Library, Search, Queue, Settings,
-  Player devices/pairing, About and lyrics presentation while preserving current behavior.
-- [ ] Remove ordinary legacy screen/adapter wrappers; verify continuity, Back/IME/restoration and
-  parity, then document actual checks and remaining exceptions.
+Implementation and parity checks are recorded in [docs/compose-ui.md](docs/compose-ui.md).
+Phone and Server retain their published version numbers. The Compose branch is unreleased.
 
-This includes the agreed expanding player, not extra Queue mutations, Scoped Search, a new runtime
-or Server/API redesign. Necessary compatible dependencies may be updated; SDK-floor increases,
-feature loss or license changes require a decision. A first slice/build-only result is not complete.
+### Exact Album and Artist from the current track — separate capability
 
-### Current-track navigation and expanding player — agreed Phone UI changes
-
-- Open the current track's Album or Artist directly from the player; offer the same actions in
-  track menus in Library/Search/Queue where the target is supported. Resolve exact provider
-  identities, including multiple artists, rather than guessing from display names or search text.
-- Replace the dedicated bottom-navigation Player tab with a player that expands upward from the
-  mini-player when tapped. This is a continuous mini-to-full presentation transition, not a
-  horizontal tab change. Library, Search, and Settings remain browsing destinations.
-- Closing or pressing Back collapses the full player toward the mini-player and returns to the
-  originating view with its scroll/query/navigation state intact. An optional drag gesture can be
-  discussed during UI design; tap-to-open is the agreed requirement.
-- Keep play/pause directly usable on the mini-player. Preserve full-player controls, artwork/theme,
-  Queue and Player devices access, safe insets, accessibility, and reduced-animation behavior.
-- Before implementation, define the app's launch/empty/disconnected presentation and access to
-  Player devices when there is no playback snapshot and the current mini-player would be hidden.
-  No second player, playback state owner, MediaSession, or connection service is introduced.
-
-These are planned changes, not behavior already present in Phone `0.8.0`.
+Open a track's Album or Artist from the player or row menu where verified provider identities
+are available. Resolve exact IDs including multi-artist membership. Search Artist and Album
+results already carry exact browse identities and continue to open those containers. Direct
+links for other tracks need their own supported contract.
 
 ### Lyrics — near-term feature
 
@@ -204,12 +188,11 @@ of the expanded feature; this does not close the full matrix. Published versions
   text notice, and no visible lyrics scrollbar.
 - [x] Move the artwork/text toggle and Queue action into the lower player controls; give the
   toggle the existing control family's retargetable morph. Queue opens upward from the bottom
-  and dismisses downward over a stationary bounded blurred backdrop, without changing the working
-  tab-navigation transitions. Implementation is not a completed real-device matrix.
+  and dismisses downward. The Compose branch dims the stationary player behind the Queue sheet.
+  The paired device matrix is still open.
 - [ ] Confirm the new Phone-only presentation on compact screens/large font, timed/plain text,
   rapid toggle/Queue taps, selection and system Back, mini-player/tab returns, recreation and
-  disabled animations. The original lyrics-polish task did not include expanding the mini-player;
-  it is now included in the separately scoped complete Compose migration above.
+  disabled animations on paired devices with the Compose renderer.
 
 The feature remains local/read-only, using the same services/API v1/receipt-time anchor. New metadata
 and encoding libraries are Java-only with bounded I/O and included notices; no cloud source, all-files
