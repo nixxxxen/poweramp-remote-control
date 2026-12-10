@@ -16,6 +16,35 @@ SHA-256 digests match the verified local bundle below. Phone includes the connec
 Server is the exact previously published `0.11.0` binary. Earlier Library/Queue signed validation
 is retained separately as historical evidence.
 
+## Maintainer checkpoint and next Phone UI task (2026-12-10)
+
+Current fixes are committed as `9b80a15` (`fix(lyrics): preserve timing and recover reads with
+readable colors`), on top of Compose migration `de8e0b0`. Published versions remain unchanged.
+The maintainer confirmed readable artwork-adapted text, no observed lyric lag in the cases tried,
+and stable automatic lyric loading. This is ordinary-use confirmation, not a measured zero-error
+timing result or a completed all-format/OEM/manual matrix.
+
+Checkpoint control on 2026-12-10:
+
+- The pinned wrapper, installed JDK 21 and SDK 36 completed offline unit-test/lint validation for
+  both modules: **BUILD SUCCESSFUL**, 5 s; 2 tasks executed, 67 up-to-date. Test/analysis inputs and
+  results were already current; JVM tests were **not re-executed**. XML reports retain Server
+  **179** / 33 suites and Phone **268** / 55 suites, no failures/errors/skips; both lint reports
+  contain zero issues.
+- The existing `outputs/compose-lyrics-fixes/` APK hashes match the table below. Fresh v2 signature
+  and 16 KiB alignment checks pass for both, with the existing permanent update certificate.
+  Package IDs/versions/target SDK remain unchanged. No APK was rebuilt or re-signed in this task;
+  the clean build recorded below is the original 2026-12-05 run.
+- Source review and `git diff --check` passed. No device manipulation, new UI implementation,
+  merge, release or push was performed.
+
+The next task is presentation-only: coordinated lyrics/player/mini-player gestures, removing the
+expanded Player title/status pill, single-line bidirectional metadata scrolling, a floating
+Current line pill with a three-second idle return, and proximity-based inactive-row blur. The
+three-second interval is measured after manual scrolling/fling ends, not while a finger is down.
+Only the pill is opaque; there is no full-width footer blocking the lyrics around it. These are
+agreed requirements, **not implemented behavior**. See ROADMAP.md and docs/compose-ui.md.
+
 ## Compose lyrics timing, contrast and read recovery — unreleased (2026-12-05)
 
 Baseline Compose migration is committed as `de8e0b0` on `codex/phone-ui-redesign`. The fixes
@@ -57,10 +86,10 @@ Install both APKs for the new timing contract.
 | `outputs/compose-lyrics-fixes/server-debug.apk` | 3,895,703 | `d0d277969e42589f468486d1630589837c63139c8c04ba5694b7caf8dc17fe7f` |
 | `outputs/compose-lyrics-fixes/phone-debug.apk` | 13,604,526 | `fb016097cb2ce6d99825f70186eb427304de748afb38b570845d486b3e78998f` |
 
-ADB showed no connected device. Real timing against known-good lyrics, appearance on a Phone,
-and recovery during physical track changes remain open. Whole-second Poweramp samples,
-connection latency and file timing can still affect measured alignment. `git diff --check`
-passes.
+ADB showed no connected device during the original audit. The maintainer subsequently confirmed
+ordinary appearance/timing/loading as recorded above; broader formats, quantitative alignment and
+the full device matrix remain open. Whole-second Poweramp samples, connection latency and file
+timing can still affect measured alignment. `git diff --check` passes.
 
 ## Compose Phone UI — unreleased (2026-12-04)
 
@@ -71,7 +100,7 @@ the receipt-time playback anchor are reused. The legacy Activity navigation, lis
 screen layouts were removed. The camera scanner and Android permission/settings flows retain
 their platform presentation. The Queue sheet dims the stationary player using scene layers.
 
-The APK and checks for this exact working tree are recorded below. See
+The APK and checks for migration checkpoint `de8e0b0` are recorded below, not for the later fixes. See
 [`docs/compose-ui.md`](docs/compose-ui.md) for the feature-by-feature migration table. Device
 appearance, motion and the paired end-to-end matrix remain open until a Phone and player are
 available. No Server source, API, version or release asset changed.

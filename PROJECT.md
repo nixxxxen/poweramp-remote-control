@@ -31,6 +31,13 @@ screens stay in the same scene. ZXing retains its camera Activity. The release v
 application ID are unchanged. Implementation and verification are recorded in
 [`docs/compose-ui.md`](docs/compose-ui.md) and [`STATUS.md`](STATUS.md).
 
+The timing/contrast/read-recovery checkpoint is `9b80a15`. On 2026-12-10 the maintainer confirmed
+readable artwork-adapted text, stable lyric loading and no lag observed in the cases checked, not
+an exhaustive or zero-error timing measurement. The next presentation task adds coordinated swipe
+regions, metadata ping-pong scrolling, a floating auto-follow pill and inactive-row blur, and removes
+the expanded Player heading/status pill. Those requirements are planned in ROADMAP.md, not current
+behavior; the existing artwork/text button and browse-screen connection pills remain required.
+
 ### Server (`:app`)
 
 The Server runs on the Poweramp device. One started-and-bound `RemotePlaybackService` owns:
@@ -113,8 +120,8 @@ artwork, with fixed codec, bit-depth, sample-rate and bitrate colors. Paint and 
 morph play/pause, shuffle and artwork/lyrics at current transition progress. Play/seek, rating,
 shuffle and remote volume stay bound to the same service commands. The progress coordinator
 samples the original receipt-time snapshot in the visible player and reconciles pending seek.
-Lyrics and seek presentation share this sample; ordinary screens and lazy lists step only with
-relevant state changes.
+Lyrics sample the same authoritative anchor directly, independently of slider smoothing, drag
+preview or pending seek. Ordinary screens and lazy lists step only with relevant state changes.
 
 Player devices, Settings, About and dialogs use the same scene and theme. QR scanner and manual
 token submissions keep the private start-command handoff. Transport choices and Developer mode
@@ -902,7 +909,12 @@ remote-volume slider. The native Phone Client adds the same volume control and a
 using the same Bearer routes and waiting for confirmed snapshots rather than making authoritative
 optimistic state changes.
 
-The Phone main screen is deliberately player-only and non-scrolling on a typical smartphone:
+### Published player presentation baseline
+
+The following View/SeekBar details describe the published Phone `0.8.0` baseline. The unreleased
+Compose host described above supersedes its screen implementation, not its playback capabilities.
+
+The published Phone main screen is deliberately player-only and non-scrolling on a typical smartphone:
 rounded artwork receives the flexible space; Previous/Play-Pause/Next remain primary; rating,
 Like/Dislike, and Shuffle are compact secondary controls with selected states, pressed feedback, and
 haptics. Seek and volume use player-specific tracks/thumbs. Codec/file type, bit depth, sample rate,
@@ -1239,10 +1251,10 @@ Exact automation, artifacts, device coverage, and remaining product limitations 
 
 ## Roadmap
 
-Future work is maintained in [`ROADMAP.md`](ROADMAP.md). Agreed near-term presentation changes
-include exact Album/Artist navigation from a track and upward mini-to-full player expansion,
-replacing the separate Player tab. These are future scope; the current `0.8.0` architecture and
-four-tab behavior documented above remain unchanged. An unreleased local lyrics prototype now reads
-LRC/ID3/FLAC/MP4/Ogg through an approved Server-side read-only folder grant. Basic prototype Phone
-operation was confirmed; the expanded-format, encoding, typography and lifecycle/seek matrix is pending.
-Repeat controls and a Poweramp-owned sleep timer have lower priority.
+Future work is maintained in [`ROADMAP.md`](ROADMAP.md). The unreleased Compose branch has replaced
+the Player tab with mini-to-full expansion and reads local LRC/ID3/FLAC/MP4/Ogg through the approved
+Server-side read-only folder grant. Timing, contrast and read recovery are maintainer-confirmed in
+ordinary use; the broader format/device matrix remains open. Next are the agreed gesture/metadata/
+lyrics presentation refinements. Exact Album/Artist links from arbitrary tracks remain a separate
+future capability. Published Phone `0.8.0` still has its original four-tab behavior. Repeat controls
+and a Poweramp-owned sleep timer have lower priority.

@@ -143,13 +143,43 @@ New suggestions become planned scope only after agreement.
   handoff. Expose Player devices from the idle/unpaired landing state.
 - [x] Make the mini-player expand upward with shared cover geometry and collapse to its originating
   view. Queue opens within that scene and has its own viewport.
+- [x] Fix timing-anchor drift, theme contrast and bounded lyric-read recovery (`9b80a15`). The
+  maintainer confirmed readable/adapted text, no lag observed in checked tracks and stable loading
+  on 2026-12-10; this does not establish zero timing error or complete the full device matrix.
 - [ ] Verify device visuals and motion, large font/IME/cutouts, rapid reversals, Queue and lyrics,
   notification entry, pairing and screen-off recovery with a paired Phone and player.
-- [ ] Measure line/word alignment with known-good timecodes and verify automatic lyric recovery
-  and dark-theme contrast on the current paired debug builds.
+- [ ] Broaden line/word alignment measurements with known-good timecodes, recovery failure cases,
+  difficult cover palettes and formats beyond the maintainer's ordinary-use confirmation.
 
 Implementation and parity checks are recorded in [docs/compose-ui.md](docs/compose-ui.md).
 Phone and Server retain their published version numbers. The Compose branch is unreleased.
+
+### Player gestures and reading polish — next implementation task
+
+These requirements are agreed on 2026-12-10 but are not yet implemented. Preserve the verified
+timing, contrast, prefetch/recovery and cached text. This task changes only Phone presentation.
+
+- [ ] Swipe upward on the expanded artwork/player stage to show lyrics; retain the artwork/text
+  button. A downward swipe starting in a small top dismissal region closes lyrics first; a second
+  distinct downward swipe there collapses the expanded player. Central lyrics drags remain list
+  scrolling, even at the top of the list. One gesture performs at most one action.
+- [ ] Hide the expanded Player's "Player" heading and connection pill. Keep the pill and Player
+  devices access in Library, Search and Settings; do not remove the shared component globally.
+- [ ] Keep track title, artist and album on one line. Overflowing metadata slowly travels to its
+  opposite edge and back with endpoint pauses, no duplicated ticker/jump. Animate only overflowing
+  visible player metadata, respecting system font scale, reduced motion and accessibility.
+- [ ] Replace the Current line text footer with an opaque rounded floating pill. Lyrics remain
+  visible around the pill, without a full-width opaque footer. Resume current-line following after
+  three seconds of manual-reading inactivity (after touch/fling ends), or immediately on tap.
+  Reset on renewed manual interaction; cancel obsolete timers when hidden or identity changes.
+- [ ] Blur inactive synchronized rows by proximity, decreasing blur as an upcoming row approaches
+  the active position; the active row stays sharp. Plain unsynchronized text stays readable without
+  artificial focus. Bound visible-row graphics work and provide a compatible low-cost fallback.
+- [ ] Horizontal mini-player swipes use the existing Previous/Next command path: left is Next,
+  right is Previous. Keep tap-to-expand and Play/Pause; reject accidental, cancelled or diagonal
+  gestures, and do not send a tap/play command after a committed swipe.
+- [ ] Coordinate axis-lock, touch regions, Queue/dialog priority, shared artwork hit testing and
+  fast gesture reversal. Preserve system Back, sliders, row seek, state restoration and insets.
 
 ### Exact Album and Artist from the current track — separate capability
 

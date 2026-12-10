@@ -5,6 +5,31 @@ the enhanced-lyrics checkpoint `72c18d5` and first Compose slice `2f25a89`. The 
 application ID, private preferences, request formats, services and release version numbers are
 retained.
 
+## Maintainer checkpoint and next interaction pass — 2026-12-10
+
+`9b80a15` fixes anchor rounding, separates lyric timing from slider presentation, establishes
+contrast-safe theme inheritance and makes lyric reads recover safely. The maintainer confirmed
+readable artwork-derived colors, stable automatic lyrics and no lag observed in the cases tried.
+This is not a quantitative zero-error result or completion of every device/format gate below.
+
+Next, Phone presentation only: artwork-stage swipe up shows lyrics; a small top-region swipe down
+closes lyrics first, then a second distinct swipe collapses the player. Central lyric gestures
+remain list scrolling; one gesture cannot trigger both actions. Keep the explicit toggle and
+system Back behavior. Mini-player horizontal swipes send the existing Next/Previous actions, while
+tap and Play/Pause remain usable; include the shared cover's overlay hit region in arbitration.
+
+Remove the full-player heading and status pill, not the Library/Search/Settings pill. Overflowing
+title/artist/album use one-line slow ping-pong movement with endpoint pauses, not a looping ticker.
+Current line becomes an opaque floating pill with lyrics visible around it, no full-width footer.
+After touch/fling ends, three seconds without renewed manual reading resumes following; changing
+lyric timestamps or recomposition must not postpone the deadline. Hidden/obsolete sessions cancel
+it. Inactive synchronized rows gain bounded proximity-based blur, falling to zero at the active
+row; plain text has no invented active row. Retain API 26 with a low-cost graphics fallback.
+
+These are planned requirements, not implemented migration features. Full scope and remaining
+checks live in ROADMAP.md and STATUS.md. Do not disturb timing anchors, read/cache ownership,
+pairing/transport, Queue state, accessibility or reduced-motion behavior to add the new motion.
+
 ## Interface
 
 The library uses a neutral dark surface, large section titles, and compact rows or category
