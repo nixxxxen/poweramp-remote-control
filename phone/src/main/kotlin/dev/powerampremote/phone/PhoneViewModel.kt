@@ -88,6 +88,10 @@ internal class PhoneViewModel(app: Application) : AndroidViewModel(app), PhoneRu
         updateBrowseVisibility()
     }
 
+    fun collapsePlayer() {
+        if (backTarget == BackLayer.PLAYER) back()
+    }
+
     fun useNotificationEntry() {
         queueOpen = false
         secondary = null

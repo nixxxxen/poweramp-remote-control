@@ -154,32 +154,27 @@ New suggestions become planned scope only after agreement.
 Implementation and parity checks are recorded in [docs/compose-ui.md](docs/compose-ui.md).
 Phone and Server retain their published version numbers. The Compose branch is unreleased.
 
-### Player gestures and reading polish — next implementation task
+### Player gestures and reading — implemented on the redesign branch
 
-These requirements are agreed on 2026-12-10 but are not yet implemented. Preserve the verified
-timing, contrast, prefetch/recovery and cached text. This task changes only Phone presentation.
+The 2026-12-10 changes reuse the existing timing, contrast, prefetch/recovery and cached text.
 
-- [ ] Swipe upward on the expanded artwork/player stage to show lyrics; retain the artwork/text
-  button. A downward swipe starting in a small top dismissal region closes lyrics first; a second
-  distinct downward swipe there collapses the expanded player. Central lyrics drags remain list
-  scrolling, even at the top of the list. One gesture performs at most one action.
-- [ ] Hide the expanded Player's "Player" heading and connection pill. Keep the pill and Player
-  devices access in Library, Search and Settings; do not remove the shared component globally.
-- [ ] Keep track title, artist and album on one line. Overflowing metadata slowly travels to its
-  opposite edge and back with endpoint pauses, no duplicated ticker/jump. Animate only overflowing
-  visible player metadata, respecting system font scale, reduced motion and accessibility.
-- [ ] Replace the Current line text footer with an opaque rounded floating pill. Lyrics remain
-  visible around the pill, without a full-width opaque footer. Resume current-line following after
-  three seconds of manual-reading inactivity (after touch/fling ends), or immediately on tap.
-  Reset on renewed manual interaction; cancel obsolete timers when hidden or identity changes.
-- [ ] Blur inactive synchronized rows by proximity, decreasing blur as an upcoming row approaches
-  the active position; the active row stays sharp. Plain unsynchronized text stays readable without
-  artificial focus. Bound visible-row graphics work and provide a compatible low-cost fallback.
-- [ ] Horizontal mini-player swipes use the existing Previous/Next command path: left is Next,
-  right is Previous. Keep tap-to-expand and Play/Pause; reject accidental, cancelled or diagonal
-  gestures, and do not send a tap/play command after a committed swipe.
-- [ ] Coordinate axis-lock, touch regions, Queue/dialog priority, shared artwork hit testing and
-  fast gesture reversal. Preserve system Back, sliders, row seek, state restoration and insets.
+- [x] Open lyrics with an upward swipe on the expanded cover or the artwork/text button. A downward
+  swipe from the top strip hides lyrics or collapses the player according to the starting layer.
+  Central lyrics gestures stay with the scroll and seek list.
+- [x] Replace the expanded heading and connection pill with an accessible collapse chevron.
+  Keep the pill at the Library landing screen and in Search and Settings.
+- [x] Measure and scroll overflowing one-line metadata back and forth in the mini and full
+  player, with endpoint pauses, RTL alignment and a reduced-motion static presentation.
+- [x] Float the opaque Current line action over synced lyrics and resume automatically three
+  seconds after touch and fling. Renewed input and visibility changes cancel obsolete returns.
+- [x] Focus visible inactive synced rows by proximity. Keep the active line, plain text and
+  manually read rows sharp. Use opacity and scale on API 26–30.
+- [x] Route physical left/right mini-player swipes to Next/Previous, including on the shared
+  cover. Lock the gesture axis, consume recognized movement through release, and retain ordinary
+  taps and Play/Pause. Block gestures under Queue, dialogs and secondary screens.
+- [ ] On a paired device, check the top/central boundary, full track cover and mini-player hit
+  targets, transitions and cancellations, sliders and row taps, fling/idle follow, rapid reversals,
+  large text/RTL, reduced motion and the API 26–30 fallback. See [STATUS.md](STATUS.md).
 
 ### Exact Album and Artist from the current track — separate capability
 

@@ -40,7 +40,7 @@ internal data class PlayerControls(
 )
 
 internal class LyricsReadingState(val identity: String, restored: Bundle?) {
-    var following by mutableStateOf(restored?.getBoolean("follow", true) ?: true)
+    val follow = LyricsFollowState(restored?.getBoolean("follow", true) ?: true)
     val list = LazyListState(
         restored?.getInt("first")?.coerceAtLeast(0) ?: 0,
         restored?.getInt("top")?.unaryMinus()?.coerceAtLeast(0) ?: 0
@@ -48,7 +48,7 @@ internal class LyricsReadingState(val identity: String, restored: Bundle?) {
 
     fun save() = Bundle().apply {
         putString("identity", identity)
-        putBoolean("follow", following)
+        putBoolean("follow", follow.following)
         putInt("first", list.firstVisibleItemIndex)
         putInt("top", -list.firstVisibleItemScrollOffset)
     }
@@ -462,10 +462,10 @@ internal class PlayerModel(
         cover = confirmedCover.copy(direction = CoverDirection.NEUTRAL, animate = true)
     }
 
-    fun toggleLyrics() {
-        val binder = runtime.binder
-        lyricsVisible = !lyricsVisible
-        binder?.setLyricsVisible(lyricsVisible)
+    fun setLyricsMode(visible: Boolean) {
+        if (lyricsVisible == visible) return
+        lyricsVisible = visible
+        runtime.binder?.setLyricsVisible(visible)
         saveReading()
         refreshPosition()
     }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -75,12 +77,15 @@ internal fun FullPlayer(
     model: PhoneViewModel,
     connection: ConnectionUi,
     geometry: PlayerGeometry,
+    lyricsProgress: State<Float>,
     exposed: Boolean,
+    motionEnabled: Boolean,
     modifier: Modifier = Modifier
 ) {
     val player = model.player
     val reducedHeight = LocalDensity.current.fontScale > 1.25f
     val collapse = stringResource(R.string.player_collapse)
+    val needsPairing = player.metadata == null && connection.device?.saved != true && connection.bound
 
     DisposableEffect(player) { onDispose { player.saveReading(); player.cancelSeekDrag() } }
 
@@ -89,27 +94,33 @@ internal fun FullPlayer(
         val short = maxHeight < 630.dp || reducedHeight
         val compactDeckHeight = maxHeight * .62f
         Column(Modifier.fillMaxSize()) {
-            PhoneHeader(stringResource(R.string.nav_player), trailing = {
-                ConnectionPill(connection, model::openDevice)
-                PhoneIconButton(R.drawable.ic_collapse, collapse, model::back)
-            })
+            Box(
+                Modifier.fillMaxWidth().height(ActionSize)
+                    .onGloballyPositioned { geometry.playerTop = it.sceneRect() },
+                contentAlignment = Alignment.Center
+            ) {
+                PhoneIconButton(R.drawable.ic_collapse, collapse, model::collapsePlayer, enabled = exposed)
+            }
             if (wide) {
                 Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = ScreenPadding),
                     verticalAlignment = Alignment.CenterVertically) {
-                    PlayerStage(player, geometry, connection, exposed,
+                    PlayerStage(model, geometry, connection, lyricsProgress, exposed, motionEnabled,
                         Modifier.weight(1f).fillMaxHeight())
                     Column(
                         Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())
                             .padding(start = 16.dp, end = 4.dp, bottom = 10.dp),
                         verticalArrangement = Arrangement.Center
                     ) {
-                        TrackDetails(player.metadata)
+                        if (needsPairing) {
+                            IntroCard(stringResource(R.string.no_player_devices), R.string.pair_new_player, model::openDevice)
+                        }
+                        TrackDetails(player.metadata, exposed, motionEnabled)
                         PlayerDeck(model, connection)
                     }
                 }
             } else {
-                PlayerStage(player, geometry, connection, exposed, Modifier.weight(1f))
-                if (player.metadata == null && connection.device?.saved != true && connection.bound) {
+                PlayerStage(model, geometry, connection, lyricsProgress, exposed, motionEnabled, Modifier.weight(1f))
+                if (needsPairing) {
                     Box(Modifier.padding(horizontal = ScreenPadding)) {
                         IntroCard(stringResource(R.string.no_player_devices), R.string.pair_new_player, model::openDevice)
                     }
@@ -123,11 +134,11 @@ internal fun FullPlayer(
                         .padding(start = ScreenPadding, end = ScreenPadding, bottom = 8.dp)
                 ) {
                     if (short) {
-                        TrackDetails(player.metadata, compact = true)
+                        TrackDetails(player.metadata, exposed, motionEnabled, compact = true)
                         PlayerDeck(model, connection)
                         TrackFacts(player.metadata)
                     } else {
-                        TrackDetails(player.metadata)
+                        TrackDetails(player.metadata, exposed, motionEnabled)
                         PlayerDeck(model, connection)
                     }
                 }
@@ -138,16 +149,17 @@ internal fun FullPlayer(
 
 @Composable
 private fun PlayerStage(
-    player: PlayerModel,
+    model: PhoneViewModel,
     geometry: PlayerGeometry,
     connection: ConnectionUi,
+    lyricsProgress: State<Float>,
     exposed: Boolean,
+    motionEnabled: Boolean,
     modifier: Modifier
 ) {
+    val player = model.player
     val textMode = player.lyricsVisible
-    val lyricsOpacity = animateFloatAsState(if (textMode) 1f else 0f, PhoneMotion.control(),
-        label = "lyrics stage")
-    val showPanel by remember(lyricsOpacity) { derivedStateOf { lyricsOpacity.value > .005f } }
+    val showPanel by remember(lyricsProgress) { derivedStateOf { lyricsProgress.value > .005f } }
     BoxWithConstraints(
         modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 6.dp)
             .clipToBounds(),
@@ -157,9 +169,10 @@ private fun PlayerStage(
         Box(Modifier.size(side).onGloballyPositioned { geometry.fullCover = it.sceneRect() })
         if (textMode || showPanel) {
             LyricsScreen(
-                player, connection, active = exposed && textMode,
+                model, connection, exposed = exposed, active = exposed && textMode,
+                motionEnabled = motionEnabled,
                 modifier = Modifier.fillMaxHeight().widthIn(max = 540.dp).fillMaxWidth()
-                    .graphicsLayer { alpha = lyricsOpacity.value.coerceIn(0f, 1f) }
+                    .graphicsLayer { alpha = lyricsProgress.value.coerceIn(0f, 1f) }
                     .then(if (exposed && textMode) Modifier else Modifier.semantics { hideFromAccessibility() })
             )
         }
@@ -169,7 +182,7 @@ private fun PlayerStage(
 private data class TrackHeading(val title: String, val artist: String?, val album: String?, val hasTrack: Boolean)
 
 @Composable
-private fun TrackDetails(state: RemoteState?, compact: Boolean = false) {
+private fun TrackDetails(state: RemoteState?, visible: Boolean, motionEnabled: Boolean, compact: Boolean = false) {
     val header = if (state == null) {
         TrackHeading(stringResource(R.string.waiting_title), null, null, false)
     } else TrackHeading(
@@ -187,19 +200,21 @@ private fun TrackDetails(state: RemoteState?, compact: Boolean = false) {
             },
             label = "confirmed track heading"
         ) { target ->
+            val scroll = visible && target == header
             Column(Modifier.fillMaxWidth()) {
-                Text(target.title, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge,
-                    color = if (target.hasTrack) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                PlayerMetadataLine(
+                    target.title,
+                    if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge,
+                    if (target.hasTrack) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    scroll, motionEnabled
+                )
                 target.artist?.let {
-                    Text(it, Modifier.padding(top = 2.dp), maxLines = 1,
-                        overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface)
+                    PlayerMetadataLine(it, MaterialTheme.typography.titleMedium,
+                        MaterialTheme.colorScheme.onSurface, scroll, motionEnabled, Modifier.padding(top = 2.dp))
                 }
                 target.album?.let {
-                    Text(it, Modifier.padding(top = 1.dp), maxLines = 1,
-                        overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    PlayerMetadataLine(it, MaterialTheme.typography.bodyMedium,
+                        MaterialTheme.colorScheme.onSurfaceVariant, scroll, motionEnabled, Modifier.padding(top = 1.dp))
                 }
             }
         }
@@ -284,7 +299,7 @@ private fun TransportButtons(model: PhoneViewModel, connection: ConnectionUi, re
         val visible = player.lyricsVisible
         ActionTarget(
             stringResource(if (visible) R.string.lyrics_show_artwork else R.string.lyrics_show),
-            player::toggleLyrics,
+            { player.setLyricsMode(!player.lyricsVisible) },
             active = visible,
             stateLabel = stringResource(if (visible) R.string.lyrics_mode_text else R.string.lyrics_mode_artwork)
         ) {

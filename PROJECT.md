@@ -32,11 +32,11 @@ application ID are unchanged. Implementation and verification are recorded in
 [`docs/compose-ui.md`](docs/compose-ui.md) and [`STATUS.md`](STATUS.md).
 
 The timing/contrast/read-recovery checkpoint is `9b80a15`. On 2026-12-10 the maintainer confirmed
-readable artwork-adapted text, stable lyric loading and no lag observed in the cases checked, not
-an exhaustive or zero-error timing measurement. The next presentation task adds coordinated swipe
-regions, metadata ping-pong scrolling, a floating auto-follow pill and inactive-row blur, and removes
-the expanded Player heading/status pill. Those requirements are planned in ROADMAP.md, not current
-behavior; the existing artwork/text button and browse-screen connection pills remain required.
+readable artwork-adapted text, stable lyric loading and no lag observed in the cases tried. The
+same Compose scene now coordinates swipes on the mini-player, artwork and compact top region.
+Lyrics and full-player dismissal use the layer at touch-down. Browse screens retain their
+connection status and Player devices access. Overflowing player metadata travels between both
+ends of the measured line, with no wrap and the full accessibility label.
 
 ### Server (`:app`)
 
@@ -1173,8 +1173,12 @@ the official Accompanist JVM artifact.
 The 48 dp artwork/text toggle morphs its internal strokes between the image and text shapes.
 Lyrics replace the artwork square in the same stage. The Compose lazy list renders plain text,
 timed lines and Enhanced LRC with the artwork-derived active accent and separate smaller backing
-text. Timed text follows the current line until manual scrolling; **Current line** resumes
-following. A cached Android Canvas drawing leaf measures each visible line and clips the colored
+text. Manual scrolling suspends timed following. The floating **Current line** button restores it
+at once. It also resumes after three seconds without manual input, measured after touch and fling
+end and scoped to the visible reading identity. Following gives nearby upcoming rows more focus
+as they approach the anchor in the viewport. The active row stays sharp. Android 12+ uses cached
+blur levels for visible inactive rows. API 26–30 uses an opacity falloff with the same scale and
+color emphasis. A cached Android Canvas drawing leaf measures each visible line and clips the colored
 foreground through the active timed fragment. The position is read in the draw phase for active
 karaoke. With system motion disabled, fragment highlights settle in discrete steps. Only ready
 plain text shows the unsynchronized notice. The renderer omits scrollbars and source/format
@@ -1254,7 +1258,7 @@ Exact automation, artifacts, device coverage, and remaining product limitations 
 Future work is maintained in [`ROADMAP.md`](ROADMAP.md). The unreleased Compose branch has replaced
 the Player tab with mini-to-full expansion and reads local LRC/ID3/FLAC/MP4/Ogg through the approved
 Server-side read-only folder grant. Timing, contrast and read recovery are maintainer-confirmed in
-ordinary use; the broader format/device matrix remains open. Next are the agreed gesture/metadata/
-lyrics presentation refinements. Exact Album/Artist links from arbitrary tracks remain a separate
+ordinary use. The gesture, metadata and lyrics refinements await physical UI verification with
+the broader format/device matrix. Exact Album/Artist links from arbitrary tracks remain a separate
 future capability. Published Phone `0.8.0` still has its original four-tab behavior. Repeat controls
 and a Poweramp-owned sleep timer have lower priority.

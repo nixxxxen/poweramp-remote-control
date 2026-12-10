@@ -97,9 +97,11 @@ internal fun ConnectionPill(connection: ConnectionUi, action: () -> Unit) {
 }
 
 @Composable
-internal fun SettingsScreen(model: PhoneViewModel) {
+internal fun SettingsScreen(model: PhoneViewModel, connection: ConnectionUi) {
     Column(Modifier.fillMaxSize()) {
-        PhoneHeader(stringResource(R.string.settings), large = true)
+        PhoneHeader(stringResource(R.string.settings), large = true) {
+            ConnectionPill(connection, model::openDevice)
+        }
         SettingsBody {
             SettingsGroup(R.string.connection_settings_title) {
                 SettingsLink(R.string.player_devices, onClick = model::openDevice)

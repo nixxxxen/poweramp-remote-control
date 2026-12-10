@@ -6,6 +6,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -18,8 +19,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,17 +51,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
@@ -77,7 +79,6 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
@@ -95,7 +96,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -104,6 +108,7 @@ internal class PlayerGeometry {
     var miniCard by mutableStateOf<Rect?>(null)
     var miniCover by mutableStateOf<Rect?>(null)
     var fullCover by mutableStateOf<Rect?>(null)
+    var playerTop by mutableStateOf<Rect?>(null)
 
     fun sheet(width: Float, height: Float, progress: Float, miniVisible: Boolean): Rect {
         val start = if (miniVisible) miniCard?.translate(-origin) else null
@@ -166,20 +171,57 @@ private fun PhoneScene(model: PhoneViewModel, activity: MainActivity, connection
     val player = model.player
     val geometry = remember { PlayerGeometry() }
     val miniVisible = player.controls.hasTrack || connection.device?.saved == true
-    val expansion = animateFloatAsState(if (model.playerOpen) 1f else 0f, PhoneMotion.sheet(),
-        label = "player expansion")
+    val expansion = remember { PlayerDragPosition(if (model.playerOpen) 1f else 0f) }
+    val lyrics = remember { PlayerDragPosition(if (player.lyricsVisible) 1f else 0f) }
+    val artworkDrag = remember { ArtworkDrag() }
+    val queueTransition = remember { MutableTransitionState(model.queueOpen) }
+    SideEffect { queueTransition.targetState = model.queueOpen }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lifecycleState by lifecycle.currentStateAsState()
+    val resumed = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+    val motionScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]
+    val motionEnabled = motionScale?.let { it.scaleFactor > 0f } ?: android.animation.ValueAnimator.areAnimatorsEnabled()
     val presentFull by remember(expansion) { derivedStateOf { expansion.value > .001f } }
     val fullyOpen by remember(expansion) { derivedStateOf { expansion.value > .999f } }
-    val coverMode = animateFloatAsState(if (player.lyricsVisible) 0f else 1f, PhoneMotion.control(),
-        label = "artwork lyrics handoff")
-    val coverVisible by remember(expansion, coverMode) {
-        derivedStateOf { expansion.value < .999f || coverMode.value > .005f }
+    val coverVisible by remember(expansion, lyrics) {
+        derivedStateOf { expansion.value < .999f || lyrics.value < .995f }
     }
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
     val defocus: () -> Unit = { keyboard?.hide(); focus.clearFocus() }
     val secondary = model.secondary
-    val fullActive = model.playerOpen && !model.queueOpen && secondary == null && model.dialog == null
+    fun blocked() = model.queueOpen || queueTransition.currentState || !queueTransition.isIdle ||
+        model.secondary != null || model.dialog != null
+    val fullActive = model.playerOpen && resumed && !blocked()
+    val miniActive = miniVisible && resumed && !model.playerOpen && !presentFull && !blocked()
+    val currentMini by rememberUpdatedState(miniVisible)
+    val inputMode by rememberUpdatedState {
+        when {
+            blocked() || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) -> PlayerSwipeMode.BLOCKED
+            model.playerOpen && player.lyricsVisible -> PlayerSwipeMode.LYRICS
+            model.playerOpen -> PlayerSwipeMode.ARTWORK
+            currentMini && expansion.value <= .001f -> PlayerSwipeMode.MINI
+            else -> PlayerSwipeMode.BLOCKED
+        }
+    }
+    val currentMotion by rememberUpdatedState(motionEnabled)
+
+    LaunchedEffect(model.playerOpen, player.lyricsVisible, fullActive, motionEnabled) {
+        expansion.release()
+        lyrics.release()
+        artworkDrag.offset.release()
+    }
+    LaunchedEffect(model.playerOpen, expansion.revision, resumed, motionEnabled) {
+        expansion.settle(if (model.playerOpen) 1f else 0f, PhoneMotion.sheet(), resumed && motionEnabled)
+    }
+    LaunchedEffect(player.lyricsVisible, lyrics.revision, resumed, motionEnabled) {
+        lyrics.settle(if (player.lyricsVisible) 1f else 0f, PhoneMotion.control(), resumed && motionEnabled)
+    }
+    LaunchedEffect(artworkDrag.offset.revision, resumed, motionEnabled) {
+        if (artworkDrag.offset.settle(0f, PhoneMotion.sheet(), resumed && motionEnabled)) {
+            artworkDrag.clearNeighbor()
+        }
+    }
 
     LaunchedEffect(model.playerOpen, secondary) {
         if (model.playerOpen || secondary != null) defocus()
@@ -192,8 +234,13 @@ private fun PhoneScene(model: PhoneViewModel, activity: MainActivity, connection
     }
     LaunchedEffect(fullActive) { if (!fullActive) player.cancelSeekDrag() }
 
-    Box(Modifier.fillMaxSize().clipToBounds().onGloballyPositioned { geometry.origin = it.positionInRoot() }) {
-        val browseHidden = model.playerOpen || secondary != null
+    Box(
+        Modifier.fillMaxSize().clipToBounds()
+            .onGloballyPositioned { geometry.origin = it.positionInRoot() }
+            .playerSwipes(model, geometry, expansion, lyrics, artworkDrag, { currentMini },
+                { inputMode() }, { currentMotion }, LocalHapticFeedback.current)
+    ) {
+        val browseHidden = model.playerOpen || presentFull || secondary != null
         val baseA11y = if (browseHidden) Modifier.semantics { hideFromAccessibility() } else Modifier
         val savedTabs = rememberSaveableStateHolder()
         Column(Modifier.fillMaxSize().then(baseA11y)) {
@@ -217,7 +264,7 @@ private fun PhoneScene(model: PhoneViewModel, activity: MainActivity, connection
                             when (tab) {
                                 PhoneTab.LIBRARY -> LibraryScreen(model, connection)
                                 PhoneTab.SEARCH -> SearchScreen(model, connection)
-                                PhoneTab.SETTINGS -> SettingsScreen(model)
+                                PhoneTab.SETTINGS -> SettingsScreen(model, connection)
                             }
                         }
                     }
@@ -225,10 +272,10 @@ private fun PhoneScene(model: PhoneViewModel, activity: MainActivity, connection
             }
 
             if (miniVisible) {
-                MiniDock(player, connection, geometry, expansion, {
+                MiniDock(player, connection, geometry, expansion, miniActive, motionEnabled) {
                     defocus()
                     model.openPlayer()
-                })
+                }
             }
             NavigationBar(model.tab) {
                 defocus()
@@ -238,14 +285,8 @@ private fun PhoneScene(model: PhoneViewModel, activity: MainActivity, connection
 
         if (presentFull || model.playerOpen) {
             PlayerBackdrop(player.palette, geometry, expansion, miniVisible, Modifier.matchParentSize())
-            Box(
-                Modifier.matchParentSize().pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) awaitPointerEvent().changes.forEach { it.consume() }
-                    }
-                }
-            )
-            FullPlayer(model, connection, geometry, fullActive, Modifier.matchParentSize()
+            Box(Modifier.matchParentSize().blockTouch())
+            FullPlayer(model, connection, geometry, lyrics, fullActive, motionEnabled, Modifier.matchParentSize()
                 .drawWithContent {
                     val frame = geometry.sheet(size.width, size.height, expansion.value.coerceIn(0f, 1f), miniVisible)
                     clipRect(frame.left, frame.top, frame.right, frame.bottom) { this@drawWithContent.drawContent() }
@@ -257,15 +298,15 @@ private fun PhoneScene(model: PhoneViewModel, activity: MainActivity, connection
 
         if (coverVisible && (miniVisible || presentFull || model.playerOpen)) {
             SharedArtwork(
-                player, geometry, expansion, coverMode, miniVisible,
-                swipeEnabled = fullActive && fullyOpen && !player.lyricsVisible && player.trackReady,
+                player, geometry, expansion, lyrics, artworkDrag, miniVisible,
                 describeArtwork = fullActive && !player.lyricsVisible,
                 modifier = Modifier.matchParentSize()
             )
         }
 
-        QueueOverlay(model, connection, Modifier.matchParentSize())
+        QueueOverlay(model, connection, queueTransition, Modifier.matchParentSize())
         if (secondary != null) {
+            Box(Modifier.matchParentSize().blockTouch())
             Surface(Modifier.fillMaxSize(), color = PhoneBackground) {
                 when (secondary) {
                     SecondaryScreen.DEVICES -> PlayerDevicesScreen(model, activity, connection)
@@ -312,8 +353,10 @@ private fun NavigationBar(selected: PhoneTab, select: (PhoneTab) -> Unit) {
 }
 
 @Composable
-private fun MiniDock(player: PlayerModel, connection: ConnectionUi, geometry: PlayerGeometry,
-                     expansion: State<Float>, open: () -> Unit) {
+private fun MiniDock(
+    player: PlayerModel, connection: ConnectionUi, geometry: PlayerGeometry,
+    expansion: State<Float>, active: Boolean, motionEnabled: Boolean, open: () -> Unit
+) {
     val metadata = player.metadata
     val title = if (metadata != null) metadata.title?.takeIf(String::isNotBlank)
         ?: stringResource(R.string.unknown_title) else stringResource(R.string.waiting_title)
@@ -337,11 +380,11 @@ private fun MiniDock(player: PlayerModel, connection: ConnectionUi, geometry: Pl
                     Modifier.weight(1f).padding(horizontal = 12.dp)
                         .graphicsLayer { alpha = (1f - 3.2f * expansion.value).coerceIn(0f, 1f) }
                 ) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1,
-                        overflow = TextOverflow.Ellipsis)
+                    PlayerMetadataLine(title, MaterialTheme.typography.titleMedium,
+                        MaterialTheme.colorScheme.onSurface, active, motionEnabled)
                     val subtitle = if (connection.connected) artist else stringResource(R.string.connection_indicator_disconnected)
-                    if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (subtitle != null) PlayerMetadataLine(subtitle, MaterialTheme.typography.bodyMedium,
+                        MaterialTheme.colorScheme.onSurfaceVariant, active && connection.connected, motionEnabled)
                 }
             }
             Box(Modifier.padding(end = 4.dp)
@@ -379,17 +422,17 @@ private fun SharedArtwork(
     player: PlayerModel,
     geometry: PlayerGeometry,
     expansion: State<Float>,
-    artworkMode: State<Float>,
+    lyrics: State<Float>,
+    drag: ArtworkDrag,
     miniVisible: Boolean,
-    swipeEnabled: Boolean,
     describeArtwork: Boolean,
     modifier: Modifier
 ) {
     val description = stringResource(R.string.album_art_description)
     Layout(modifier = modifier, content = {
-        CoverGesture(
-            player, swipeEnabled, alpha = {
-                mix(1f, artworkMode.value.coerceIn(0f, 1f), expansion.value.coerceIn(0f, 1f))
+        CoverCarousel(
+            player, drag, alpha = {
+                1f - lyrics.value.coerceIn(0f, 1f) * expansion.value.coerceIn(0f, 1f)
             },
             modifier = Modifier.graphicsLayer {
                 val value = expansion.value.coerceIn(0f, 1f)
@@ -401,7 +444,7 @@ private fun SharedArtwork(
         val width = constraints.maxWidth
         val height = constraints.maxHeight
         val rect = geometry.artwork(width, height, expansion.value.coerceIn(0f, 1f),
-            1f - artworkMode.value.coerceIn(0f, 1f), miniVisible)
+            lyrics.value.coerceIn(0f, 1f), miniVisible)
         val square = rect.width.roundToInt()
         val cover = measurables.single().measure(Constraints.fixed(square, square))
         layout(width, height) { cover.place(rect.left.roundToInt(), rect.top.roundToInt()) }
@@ -409,67 +452,15 @@ private fun SharedArtwork(
 }
 
 @Composable
-private fun CoverGesture(player: PlayerModel, enabled: Boolean, alpha: () -> Float, modifier: Modifier) {
-    val haptic = LocalHapticFeedback.current
-    val allowed by rememberUpdatedState(enabled)
-    var dragging by remember { mutableStateOf(false) }
-    var dx by remember { mutableFloatStateOf(0f) }
-    var neighbor by remember { mutableStateOf<ArtworkPresentationStore.Entry?>(null) }
-    var resolveDirection by remember { mutableStateOf<CoverDirection?>(null) }
-    LaunchedEffect(dragging) {
-        if (!dragging && dx != 0f) {
-            animate(dx, 0f, animationSpec = PhoneMotion.sheet()) { value, _ -> dx = value }
-            neighbor = null
-            resolveDirection = null
-        }
-    }
-    val dragArea = if (!enabled) Modifier else Modifier.pointerInput(player) {
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
-            val gesture = ArtworkSwipeGesture(down.position.x, down.position.y, size.width.toFloat(),
-                viewConfiguration.touchSlop)
-            try {
-                while (true) {
-                    val event = awaitPointerEvent()
-                    val pointer = event.changes.find { it.id == down.id } ?: break
-                    val count = event.changes.count { it.pressed || it.previousPressed }
-                    if (pointer.isConsumed || count != 1 || !allowed) break
-                    if (!pointer.pressed) {
-                        val finish = gesture.finish(pointer.position.x, pointer.position.y, count, allowed)
-                        if (finish.performHaptic) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                        if (finish.committed) player.navigateTrack(finish.direction, NavigationSource.SWIPE)
-                        break
-                    }
-                    val move = gesture.move(pointer.position.x, pointer.position.y, count, allowed)
-                    if (move.cancelled) break
-                    if (move.trackingHorizontal) {
-                        pointer.consume()
-                        dragging = true
-                        val direction = if (move.translationX < 0f) CoverDirection.NEXT else CoverDirection.PREVIOUS
-                        if (direction != resolveDirection) {
-                            resolveDirection = direction
-                            neighbor = player.cachedNeighbor(direction)
-                        }
-                        dx = if (neighbor == null) {
-                            ArtworkTransitionGeometry.rubberBandTranslation(move.translationX, size.width.toFloat())
-                        } else move.translationX
-                        if (move.performHaptic) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                    }
-                }
-            } finally {
-                dragging = false
-            }
-        }
-    }
-    Box(modifier.fillMaxSize().then(dragArea).clipToBounds().graphicsLayer { this.alpha = alpha() }) {
-        if (neighbor != null) {
-            val bitmap = neighbor?.artwork
-            val ahead = resolveDirection == CoverDirection.NEXT
+private fun CoverCarousel(player: PlayerModel, drag: ArtworkDrag, alpha: () -> Float, modifier: Modifier) {
+    Box(modifier.fillMaxSize().clipToBounds().graphicsLayer { this.alpha = alpha() }) {
+        drag.neighbor?.let { neighbor ->
+            val ahead = drag.direction == CoverDirection.NEXT
             Box(Modifier.fillMaxSize().graphicsLayer {
-                translationX = dx + if (ahead) size.width else -size.width
-            }) { CoverBitmap(bitmap) }
+                translationX = drag.displayedOffset(size.width) + if (ahead) size.width else -size.width
+            }) { CoverBitmap(neighbor.artwork) }
         }
-        Box(Modifier.fillMaxSize().graphicsLayer { translationX = dx }) {
+        Box(Modifier.fillMaxSize().graphicsLayer { translationX = drag.displayedOffset(size.width) }) {
             AnimatedContent(
                 targetState = player.cover,
                 contentKey = { it.identity },
@@ -502,7 +493,10 @@ private fun CoverBitmap(bitmap: android.graphics.Bitmap?) {
 }
 
 @Composable
-private fun QueueOverlay(model: PhoneViewModel, connection: ConnectionUi, modifier: Modifier) {
+private fun QueueOverlay(
+    model: PhoneViewModel, connection: ConnectionUi, visibility: MutableTransitionState<Boolean>,
+    modifier: Modifier
+) {
     val visible = model.queueOpen
     val scrim = animateFloatAsState(if (visible) .56f else 0f, PhoneMotion.sheet(), label = "queue scrim")
     val title = stringResource(R.string.queue_title)
@@ -523,9 +517,11 @@ private fun QueueOverlay(model: PhoneViewModel, connection: ConnectionUi, modifi
                     indication = null, onClickLabel = stringResource(R.string.back), onClick = model::back
                 ).semantics { hideFromAccessibility() }
             )
+        } else if (visibility.currentState || !visibility.isIdle) {
+            Box(Modifier.matchParentSize().blockTouch())
         }
         AnimatedVisibility(
-            visible = visible,
+            visibleState = visibility,
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .fillMaxHeight(if (maxHeight < 450.dp) .95f else .88f),
             enter = slideInVertically(PhoneMotion.sheet()) { it },
@@ -572,6 +568,12 @@ private fun QueueHandle(onStart: () -> Unit, onDelta: (Float) -> Unit, onEnd: (F
         contentAlignment = Alignment.Center
     ) {
         Spacer(Modifier.size(34.dp, 4.dp).background(MaterialTheme.colorScheme.outline, CircleShape))
+    }
+}
+
+private fun Modifier.blockTouch() = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) awaitPointerEvent().changes.forEach { it.consume() }
     }
 }
 

@@ -5,30 +5,47 @@ the enhanced-lyrics checkpoint `72c18d5` and first Compose slice `2f25a89`. The 
 application ID, private preferences, request formats, services and release version numbers are
 retained.
 
-## Maintainer checkpoint and next interaction pass — 2026-12-10
+## Player gestures and reading — 2026-12-10
 
 `9b80a15` fixes anchor rounding, separates lyric timing from slider presentation, establishes
 contrast-safe theme inheritance and makes lyric reads recover safely. The maintainer confirmed
 readable artwork-derived colors, stable automatic lyrics and no lag observed in the cases tried.
 This is not a quantitative zero-error result or completion of every device/format gate below.
 
-Next, Phone presentation only: artwork-stage swipe up shows lyrics; a small top-region swipe down
-closes lyrics first, then a second distinct swipe collapses the player. Central lyric gestures
-remain list scrolling; one gesture cannot trigger both actions. Keep the explicit toggle and
-system Back behavior. Mini-player horizontal swipes send the existing Next/Previous actions, while
-tap and Play/Pause remain usable; include the shared cover's overlay hit region in arbitration.
+The scene locks one gesture to the location and mode at touch-down. Swiping up on the expanded
+cover opens lyrics. Swiping down from the 48 dp top region hides lyrics or collapses the artwork
+player, according to the starting mode. The lyric list keeps its scroll and seek gestures even
+at the top. The chevron and artwork/text button provide the same actions without swiping.
+System Back retains its existing priority. Dragging, reversing and settling use the displayed
+cover and panel progress.
 
-Remove the full-player heading and status pill, not the Library/Search/Settings pill. Overflowing
-title/artist/album use one-line slow ping-pong movement with endpoint pauses, not a looping ticker.
-Current line becomes an opaque floating pill with lyrics visible around it, no full-width footer.
-After touch/fling ends, three seconds without renewed manual reading resumes following; changing
-lyric timestamps or recomposition must not postpone the deadline. Hidden/obsolete sessions cancel
-it. Inactive synchronized rows gain bounded proximity-based blur, falling to zero at the active
-row; plain text has no invented active row. Retain API 26 with a low-cost graphics fallback.
+Horizontal mini-player swipes include the shared cover, metadata and Play/Pause region. Left
+sends Next, right sends Previous, and the existing coordinator and connection gate handle each
+command. Once motion crosses touch slop in a gesture region, the scene consumes the input in the
+Initial pass through release so the dock or button cannot also register a tap. Queue, dialogs
+and secondary screens block the scene's player gestures.
+[Compose gesture propagation](https://developer.android.com/develop/ui/compose/touch-input/pointer-input/understand-gestures)
 
-These are planned requirements, not implemented migration features. Full scope and remaining
-checks live in ROADMAP.md and STATUS.md. Do not disturb timing anchors, read/cache ownership,
-pairing/transport, Queue state, accessibility or reduced-motion behavior to add the new motion.
+The expanded player's top region contains only the collapse chevron. Library's landing screen,
+Search and Settings keep their connection pills and Player devices links. Mini and full metadata
+measure natural one-line width against the available width. Overflow moves at 22 dp/s and
+holds 1.1 seconds at each end. The scroll direction follows the paragraph direction. Hidden
+labels stop animating. With system animations off, each label is a single ellipsized line with
+its full text exposed to accessibility.
+
+An opaque Current line pill floats over synchronized rows while following is suspended. The
+3,000 ms inactivity window begins once touch and inertial scrolling have ended. New manual input
+invalidates the pending return. The timer belongs to the visible reading session and resumes
+following the line at the current service-sampled position. Plain text keeps its unsynchronized
+notice. Reading manually keeps all rows sharp. While following, visible inactive rows use a
+bounded set of cached effects up to 2.2 dp, weighted by distance from the follow position. The
+active row stays sharp. Android 12+ uses hardware layer blur. API 26–30 uses a subtle opacity
+falloff with the same scale and color emphasis.
+[Compose RenderEffect support](https://developer.android.com/reference/kotlin/androidx/compose/ui/graphics/layer/GraphicsLayer#renderEffect())
+
+JVM checks cover gesture-region ownership, command and click arbitration, reversible progress,
+idle-return cancellation, metadata overflow and direction, focus and the existing timing anchor.
+On-device hit testing, appearance and motion remain open. See [STATUS.md](../STATUS.md).
 
 ## Interface
 
@@ -43,7 +60,8 @@ lyrics pane. Buttons morph continuously and the Queue sheet rises over a dimmed,
 player. Compose transitions use the system animation duration scale.
 
 Library is the default landing screen. Its pairing card and connection pill lead to Player
-devices, which is also reachable from Search, Settings and the full player. With a saved player
+devices, which is also reachable from Search and Settings. The unpaired full player shows a
+pairing card. With a saved player
 and no current track, the dock opens the idle player so its available controls and Queue remain
 reachable. A notification opens the full player on the existing host. While reconnecting, the
 dock retains available metadata, the status changes, and remote controls wait for confirmation.
@@ -58,12 +76,12 @@ restores the original result, sections, query and scroll. The Queue sheet holds 
 
 | Capability | New surface or action | Migration state | Verification |
 | --- | --- | --- | --- |
-| Artwork, cover palette and Previous/Next gestures | Shared cover, drag preview and transport row | Compose geometry with original navigation coordinator and bounded bitmap/palette caches | Square endpoint and intermediate geometry tests, swipe thresholds, cached-neighbor and stale-delivery suites. Physical motion open. |
+| Artwork, cover palette and Previous/Next gestures | Shared cover, drag preview, mini-player and transport row | Shared geometry and axis ownership with original navigation coordinator and bounded bitmap/palette caches | Geometry, touch slop, regions, one command and tap suppression policies, cached-neighbor and stale-delivery suites. Physical hit regions and motion open. |
 | Play/Pause, seek, volume, ratings 0–5, Like/Dislike, shuffle and metadata | Player and mini-player; rating dialog and volume slider | Compose controls and original glyph paths redrawn at transition progress; receipt-time playback position and device volume commands | Pending target reversal, snapshot/seek, metadata and command suites. Physical tap/drag and lock screen open. |
 | Categories, hierarchy, sorting and long Library paging | Library categories and lazy track/container rows | Existing page chain and sort store, stable track and occurrence keys, thumbnail caches, selection and Add | Library parsing, sort, current-track, thumbnail and selection contracts. Device scroll and large font open. |
 | Categorized Search and keyboard history | Search input, Tracks/Artists/Albums sections, show more/retry and removable recent queries | Independent section continuations, query gates, exact container routing, retained viewports | Grouped result merge, history, exact Search origin and stale-response suites. Device IME and full navigation path open. |
 | Queue order, repeated occurrences, play, reload and Add | Vertical Queue, occurrence-keyed lazy rows, row menu and selection toolbar | Original exact targets and content generation, partial batch outcome, retained viewport | Queue request, identity, presentation and add contracts. Device rapid Back/reopen and position checks open. |
-| Plain/LRC/Enhanced LRC, backing vocals and line seek | Player lyrics pane, manual scroll and Current line action | Compose lazy rows and accessible text; cached Canvas text layout/fragment paths, service-owned prefetch and retention | Timing, line seek, palette/contrast, plain notice and lyrics state suites. Physical passage transitions and screen-off open. |
+| Plain/LRC/Enhanced LRC, backing vocals and line seek | Player lyrics pane, artwork and top-region swipes, manual scroll and floating Current line action | Compose lazy rows and accessible text, idle follow, bounded visible-row focus, cached text layout and fragment paths, service-owned prefetch and retention | Timing, line seek, focus, manual input and timer cancellation, palette/contrast and plain notice fixtures. Physical scroll/fling, blur and screen-off open. |
 | Language, transport, developer mode and logs | Settings and Compose dialogs | Original private stores, diagnostic buffer and service preference notifications | Localization and transport/pairing JVM suites. OEM permission and Settings flows open. |
 | QR/manual pairing, re-pair, forget, diagnostics | Player devices, Compose confirmation/token dialogs and ZXing scanner | Private binder-independent pairing handoff; Activity result, Android permission and settings surfaces | Pairing request/replay/orientation suites and manifest. Camera, permission and update on handset open. |
 | About and notification entry | Compose About and full-player deep entry | Package version, API, license and existing repository/notices links | APK metadata and source entry point. Physical notification entry open. |

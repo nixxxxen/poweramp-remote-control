@@ -78,4 +78,28 @@ class ComposePresentationTest {
         assertEquals(Rect(0f, 0f, 320f, 700f), geometry.sheet(320f, 700f, 1f, true))
         assertEquals(0f, geometry.artwork(320, 700, 0f, 0f, false).width, .001f)
     }
+
+    @Test
+    fun metadataUsesMeasuredOverflowAndDpBasedSpeedOnlyWhileVisible() {
+        val fits = MetadataScroll.overflow(246, 260)
+        val cutoff = MetadataScroll.overflow(304, 260)
+        assertEquals(0, fits)
+        assertEquals(44, cutoff)
+        assertEquals(0, MetadataScroll.durationMs(fits, 2f, true, true))
+        assertEquals(1000, MetadataScroll.durationMs(cutoff, 2f, true, true))
+        assertEquals(2000, MetadataScroll.durationMs(cutoff, 1f, true, true))
+        assertEquals(0, MetadataScroll.durationMs(cutoff, 2f, false, true))
+        assertEquals(0, MetadataScroll.durationMs(cutoff, 2f, true, false))
+    }
+
+    @Test
+    fun metadataStartsAtItsReadingEdgeAndHasAContinuousRtlReturnPath() {
+        assertEquals(0, MetadataScroll.initialX(304, 260, false))
+        assertEquals(-44, MetadataScroll.initialX(304, 260, true))
+        assertEquals(14, MetadataScroll.initialX(246, 260, true))
+        assertEquals(-44f, MetadataScroll.translation(44f, false), 0f)
+        assertEquals(44f, MetadataScroll.translation(44f, true), 0f)
+        assertEquals(0f, MetadataScroll.translation(0f, true), 0f)
+        assertEquals("a b c", "a\r\nb\nc".replace(MetadataScroll.lineBreaks, " "))
+    }
 }

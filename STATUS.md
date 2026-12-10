@@ -16,7 +16,7 @@ SHA-256 digests match the verified local bundle below. Phone includes the connec
 Server is the exact previously published `0.11.0` binary. Earlier Library/Queue signed validation
 is retained separately as historical evidence.
 
-## Maintainer checkpoint and next Phone UI task (2026-12-10)
+## Maintainer checkpoint (2026-12-10)
 
 Current fixes are committed as `9b80a15` (`fix(lyrics): preserve timing and recover reads with
 readable colors`), on top of Compose migration `de8e0b0`. Published versions remain unchanged.
@@ -38,12 +38,50 @@ Checkpoint control on 2026-12-10:
 - Source review and `git diff --check` passed. No device manipulation, new UI implementation,
   merge, release or push was performed.
 
-The next task is presentation-only: coordinated lyrics/player/mini-player gestures, removing the
-expanded Player title/status pill, single-line bidirectional metadata scrolling, a floating
-Current line pill with a three-second idle return, and proximity-based inactive-row blur. The
-three-second interval is measured after manual scrolling/fling ends, not while a finger is down.
-Only the pill is opaque; there is no full-width footer blocking the lyrics around it. These are
-agreed requirements, **not implemented behavior**. See ROADMAP.md and docs/compose-ui.md.
+## Player gestures and reading — unreleased (2026-12-10)
+
+The Phone presentation work is based on `6a3b99d` on `codex/phone-ui-redesign`.
+The shared cover accepts swipe up for lyrics. A top-strip swipe down closes the layer at
+touch-down, while central lyrics remain scrollable even at the start of the list. The explicit
+controls and system Back remain available. Horizontal dock swipes use the existing remote track
+commands, including on the shared cover. Queue, secondary screens and dialogs block them.
+The expanded header is reduced to the collapse action. Library, Search and Settings keep their
+connection status entry.
+
+Visible title/artist/album overflow travels both ways with pauses. Labels respect measured
+width, font scale and reading direction. Synced lyrics have an opaque floating Current line
+action and resume following after 3,000 ms without further input once touch and fling finish.
+The active row stays sharp. Visible inactive rows use cached proximity blur on API 31+ and
+opacity/scale focus on API 26–30. Manual reading and plain lyrics stay sharp. The service-owned
+position, lyric fetch/cache and transport retain their existing paths.
+See [docs/compose-ui.md](docs/compose-ui.md#player-gestures-and-reading--2026-12-10).
+
+### Verification
+
+- One clean pinned-wrapper debug run with JDK 21 and Android SDK 36 executed 107 tasks in 19 s.
+  It ran both modules' JVM suites, lint and debug packaging. Phone's lint found the obsolete
+  expanded title resource. After removing the two localized entries, an incremental Phone-only
+  test, lint and signed build completed in 10 s.
+- Server passed **179/179** JVM tests in 33 suites. Phone passed **280/280** in 57 suites.
+  There were zero failures, errors or skips. Final lint reports for both modules contain zero
+  issues. Focused JVM tests cover hit-region selection, one-layer release, mini navigation and
+  click consumption policy, cancelled/multi-pointer input, timer gates and replacement, measured
+  overflow/ping-pong geometry and blur weights. The receipt-time anchor and karaoke regression
+  suites passed, as did the Server Poweramp and Web UI suites.
+- Build Tools 36.0.0 verified both manifests and requested permissions against the preceding
+  Compose APKs. Server remains `dev.r4remote.poweramp` `0.11.0` / 14 with `connectedDevice`.
+  Phone remains `dev.r4remote.poweramp.phone` `0.8.0` / 17 with
+  `connectedDevice|mediaPlayback`. Both retain min SDK 26, compile/target 36, APK v2 signatures
+  and 16 KiB ZIP alignment. Both certificates match the published and previous debug APKs.
+  The Server debug APK is byte-identical to the previous Compose verification build.
+- The signed Phone debug APK is `outputs/compose-player-interactions/phone-debug.apk`
+  (14,433,962 bytes). SHA-256 `63cf9f8a577a03f3376ece5d9cd77acb8655a2b9513fe7acb0b9af999d7e7198`.
+  Its package, version and signer allow in-place installation with existing application data.
+
+ADB listed zero devices and the local SDK has no emulator. In-place installation, real pointer
+dispatch and targets, rapid reversal, scroll/fling timing, visual blur/fallback, large fonts,
+RTL, reduced motion and the paired Library/Search → Player → Lyrics/Queue → Back path remain
+open on hardware. This is an unreleased implementation checkpoint.
 
 ## Compose lyrics timing, contrast and read recovery — unreleased (2026-12-05)
 
