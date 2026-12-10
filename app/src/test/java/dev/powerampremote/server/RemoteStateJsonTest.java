@@ -176,7 +176,7 @@ public final class RemoteStateJsonTest {
     @Test
     public void exposesPlayerDeviceMediaVolumeWithoutChangingApiVersion() {
         PlaybackStateStore store = new PlaybackStateStore(0L);
-        store.setVolume(7, 15, true, 0L);
+        store.setVolume(7, 15, true);
 
         String json = RemoteStateJson.toJson(store.snapshot(), 0L);
 
@@ -241,6 +241,22 @@ public final class RemoteStateJsonTest {
                 false
         );
         return RemoteStateJson.toJson(state, 0L);
+    }
+
+    @Test
+    public void timingExtensionKeepsLegacySecondsAndExcludesTheServerClock() {
+        PlaybackStateStore store = new PlaybackStateStore(1_000L);
+        String missing = RemoteStateJson.toJson(store.snapshot(), 2_500L);
+        assertContains(missing, "\"positionMilliseconds\":null");
+        assertContains(missing, "\"positionAnchorRevision\":null");
+        store.setTrack(new TrackInfo(3, 4, "Track", "Album", "Artist", 60, 12, 0, null, null), 1_000L);
+        store.setPlaybackState(PowerampContract.STATE_PLAYING, 12, 1_000L);
+        long anchorRevision = store.snapshot().anchor.revision();
+        store.setVolume(7, 15, true);
+        String json = RemoteStateJson.toJson(store.snapshot(), 2_250L);
+        assertContains(json, "\"positionSeconds\":13");
+        assertContains(json, "\"positionMilliseconds\":13250");
+        assertContains(json, "\"positionAnchorRevision\":" + anchorRevision);
     }
 
     private static void assertContains(String json, String expected) {

@@ -821,6 +821,11 @@ Important semantic rules:
   then keeps playback presentation but shows no Library/Search current-row indicator;
 - optional `lyricsAccessVersion` is a positive persisted lyrics-access/settings counter, not a
   playback position or Poweramp value; new Phone clients use it to invalidate text without polling;
+- `positionSeconds` retains its whole-second API v1 meaning and null behavior.
+  Optional `positionMilliseconds` is the Server's extrapolated position when the payload is
+  serialized. Optional `positionAnchorRevision` identifies the last timing change within the
+  Server state stream. Both are null when no track position is known. The revision is an opaque
+  equality marker within a confirmed connection. It carries no timestamp;
 - `playbackState` is `playing`, `paused`, `stopped`, or `null`;
 - `rating` is `0…5` or `null`; `5` derives Like and `1` derives Dislike;
 - `shuffle` is the binary view; `shuffleMode` preserves Poweramp's mode;
@@ -866,30 +871,30 @@ constant is assumed and Phone never changes its local stream.
 ### Event flow and UIs
 
 Poweramp events such as `TRACK_CHANGED`, `STATUS_CHANGED`, and `PLAYING_MODE_CHANGED` update the
-shared state. Artwork readiness and explicit position/rating updates can also increase revision.
-Android system-setting notifications update media volume, including changes from the player-device
-hardware buttons. WebSocket revisions are monotonic and slow clients may receive coalesced full
-snapshots. There is no elapsed-second state polling; UIs and MediaSession only advance displayed
-time locally from a confirmed position anchor.
+shared state. Android system-setting notifications update media volume. The Server retains the
+same millisecond-valued anchor through metadata, artwork, rating, shuffle, volume and lyrics
+access changes. Pause and resume preserve the current fraction when Poweramp omits a position or
+reports the same second. A new measured second, confirmed position sync or a new track establishes
+a fresh anchor. The adapter deduplicates replay of the same timestamped status intent. Its public
+event timestamp is used for equality and supplies no in-track fraction. [Poweramp Intent API](https://github.com/maxmpz/powerampapi/blob/60cac5a24348bde03e0619c0ab891bd752750b92/poweramp_api_lib/src/main/java/com/maxmpz/poweramp/player/PowerampAPI.java#L1442-L1467)
 
-On Phone, the WebSocket reader records monotonic time as soon as a complete state frame is received,
-before posting it to the main looper. `PhoneConnectionService` creates one playback anchor from the
-confirmed remote position plus that receipt time. The rebound UI and `RemoteSessionPlayer` consume
-the same object, and a listener added after Activity resume/rebind receives the original anchor
-rather than a stale position re-anchored at callback time. Playing extrapolates; pause, track
-change, seek, and reconnect establish fresh confirmed anchors; disconnect freezes the current
-anchor without losing its extrapolated millisecond fraction. This keeps the player screen and
-notification aligned without network or UI polling.
+REST and WebSocket serialize the extrapolated sample from Server's own monotonic clock. Revisions
+are monotonic per Server state stream and slow clients can receive coalesced full snapshots.
+The Phone WebSocket reader records monotonic time as soon as the complete frame is received,
+before dispatch to the main looper. `PhoneConnectionService` keeps one `PlaybackUiSnapshot`
+through changes that share the timing revision within the same connection. It accepts a fresh
+sample on a timing change or reconnect. When the Server supplies only seconds, Phone retains
+the original seconds fallback. Active UI and MediaSession receive the same receipt-time anchor.
+Disconnect freezes it with its fraction and rebind replays the original object.
 
-While Main is visible and confirmed playback is advancing, its existing platform `SeekBar` uses
-millisecond presentation units and a lifecycle-bound `Choreographer` callback to sample that same
-service-owned anchor. It does not accumulate frame deltas or create a second remote position model.
-Small same-track snapshot differences are reconciled by a bounded 280 ms visual offset that converges
-to the new anchor; a large discontinuity, pause/resume, track change, seek timeout/failure, or
-reconnect applies authoritative state immediately. Manual drag owns the thumb until release, then
-the existing integer-second seek command and bounded pending-seek policy take precedence over stale
-snapshots. `onStop()` removes every frame callback; with animator scale disabled, accurate local
-sampling continues at a conservative 250 ms cadence.
+The player samples the same anchor for lyrics row selection and word fill. The seek slider alone
+uses a bounded visual correction, drag preview and pending seek. A confirmed seek, pause/resume,
+track change or reconnect takes effect in lyrics as soon as the snapshot is applied. While following,
+the list snaps to the current line on a new anchor and can animate between natural line boundaries.
+The visible player samples these values with the existing lifecycle-bound frame loop. No periodic
+network read is needed. The authoritative Poweramp position is still integral seconds. The
+millisecond extrapolation prevents accumulated rounding loss and does not increase source
+precision. Source quantization, delivery delays and the file's own timestamps bound real accuracy.
 
 The embedded Web UI remains available on either reachable Server address and retains cookie
 sessions, CSP, Origin checks, artwork, transport, seek, rating, Like/Dislike, shuffle, and a compact
@@ -1110,9 +1115,10 @@ No-progress/short-read and cancellation/deadline checks remain active. Cold SAF 
 Bearer-only GET /api/v1/lyrics?trackRealId=<positive integer> accepts only the current underlying
 ID, checked before/after reading. Extra/duplicate/path/URI selectors are rejected. Fields remain
 trackRealId, status, source, kind, positionPrecisionMilliseconds=1000, lines of
-{timeMilliseconds: number|null, text}. Sources add embedded_id3, embedded_mp4, embedded_vorbis and
-embedded_opus to sidecar_lrc / embedded_flac. Existing status fields remain, plus encoding_required
-for ambiguous external text. No paths/URIs reach Phone; Web UI cookies cannot use the route.
+{timeMilliseconds: number|null, text}. Sources include embedded_id3, embedded_mp4, embedded_vorbis,
+embedded_opus, sidecar_lrc and embedded_flac. Existing status fields include encoding_required
+for ambiguous external text. A confirmed read timeout keeps `status: "read_error"` and can
+add `retryable: true` so clients can distinguish it from a permanent read failure. No paths/URIs reach Phone; Web UI cookies cannot use the route.
 Library capabilities advertise sources; old clients ignore additions, old Server 404 is friendly
 unsupported. Text is never placed in playback snapshots or periodic HTTP polling.
 
@@ -1146,9 +1152,9 @@ an explicit end. Speaker prefixes v1: and v2: are removed on timed rows; only ex
 is presented as smaller backing text through the optional backingText field. It attaches to
 the preceding primary row or its inline primary row and does not create its own karaoke clock.
 Malformed or excessive timing falls back to readable lines. Identical row times still merge.
-The Phone samples its existing extrapolated playback anchor and clips the active text across the
-timed fragment in the draw phase. Reduced motion keeps a discrete
-highlight. The source clock remains second-granularity; line-tap seek is unchanged.
+The Phone samples the confirmed receipt-time anchor and clips the active text across the timed
+fragment in the draw phase. Reduced motion keeps a discrete highlight. The source clock remains
+second-granularity and line-tap seek retains integer-second API commands.
 Both APKs still target the same min/target/compile SDKs, but Gradle now needs JDK 21 to consume
 the official Accompanist JVM artifact.
 
@@ -1162,15 +1168,20 @@ karaoke. With system motion disabled, fragment highlights settle in discrete ste
 plain text shows the unsynchronized notice. The renderer omits scrollbars and source/format
 captions.
 
-RemoteClientController prefetches only the confirmed current positive track even with artwork
-selected or Main closed. A dedicated bounded executor separates reads from controls/artwork/Library.
-LyricsRuntimeState shares one attempt/result across snapshots and UI listeners and rejects stale
-request/connection/Server/audio/settings generations. Its eight-entry memory LRU is keyed by stable
-Server ID + underlying trackRealId, never endpoint or Queue occurrence. Revisit TTL is five minutes;
-the current ready result is retained across screen-off/rebind/brief reconnect, not expired merely
-by opening the panel. Failed reads do not trigger snapshot-driven retries; reconnect can retry an
-unfinished/failed read, not a ready result. Forget, Server change or access-version change clears
-text. Closing the panel/Activity never cancels the shared read. No text is written to disk. Mode is
+RemoteClientController prefetches the confirmed current positive track after delivering its
+playback state, including when artwork is selected or Main is closed. A dedicated bounded executor
+separates reads from controls, artwork and Library. LyricsRuntimeState rejects stale
+request, connection, Server, audio and access generations. Only eligible transient responses
+schedule up to two delayed retries (350 ms, then 1.2 s). The handler validates the same generation
+before sending each retry. Ordinary snapshots, a ready result and terminal errors do not schedule
+another attempt. Old requests and retry timers are cancelled on track/access/connection changes.
+Server callers for the same read wait independently, and cancellation of the last waiter releases
+the worker for the live request. A track change also removes obsolete queued jobs.
+
+The eight-entry memory LRU is keyed by stable Server ID and underlying trackRealId. It keeps ready
+audio through brief reconnects, screen-off, rebind, temporary empty state and repeat Queue
+occurrences. Revisit TTL is five minutes. Forget, Server change or access-version change clears
+text. Closing the panel or host leaves the prefetch owner active. No text is written to disk. Mode is
 one private lyrics_presentation boolean; identity-checked manual offset/follow state lives in
 service memory and Activity saved state, not in pairing/history. After actual process death,
 reloading is allowed. External edits are not watched; current text remains until track/settings

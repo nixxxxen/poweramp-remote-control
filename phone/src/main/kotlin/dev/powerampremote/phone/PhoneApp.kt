@@ -76,6 +76,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -141,14 +142,20 @@ internal fun PhoneApp(model: PhoneViewModel, activity: MainActivity) {
 
     BackHandler(enabled = model.backTarget != BackLayer.EXIT, onBack = model::back)
     PhoneTheme(model.player.palette) {
-        Box(
-            Modifier.fillMaxSize().background(PhoneBackground)
-                .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
-                .imePadding()
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+            contentColor = MaterialTheme.colorScheme.onBackground
         ) {
-            PhoneScene(model, activity, connection)
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)
-                .padding(start = ScreenPadding, end = ScreenPadding, bottom = 12.dp))
+            Box(
+                Modifier.fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
+                    .imePadding()
+            ) {
+                PhoneScene(model, activity, connection)
+                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)
+                    .padding(start = ScreenPadding, end = ScreenPadding, bottom = 12.dp))
+            }
         }
         PhoneDialogs(model, activity)
     }
@@ -348,16 +355,18 @@ private fun MiniDock(player: PlayerModel, connection: ConnectionUi, geometry: Pl
 @Composable
 private fun PlayerBackdrop(palette: ArtworkPalette, geometry: PlayerGeometry, progress: State<Float>,
                            hasMini: Boolean, modifier: Modifier) {
-    val top = animateColorAsState(lerp(PhoneBackground, Color(palette.colorAt(0)), .66f),
+    val top = animateColorAsState(Color(PhonePaletteColors.backdropTop(palette)),
         tween(380), label = "artwork background")
-    val center = animateColorAsState(lerp(PhoneBackground, Color(palette.colorAt(1)), .36f),
+    val center = animateColorAsState(Color(PhonePaletteColors.backdropCenter(palette)),
         tween(380), label = "artwork secondary color")
     Canvas(modifier) {
         val value = progress.value.coerceIn(0f, 1f)
         if (value > .001f) {
             val rect = geometry.sheet(size.width, size.height, value, hasMini)
             val brush = Brush.verticalGradient(
-                0f to top.value, .65f to center.value, 1f to PhoneBackground,
+                0f to Color(PhonePaletteColors.boundBackdrop(top.value.toArgb())),
+                .65f to Color(PhonePaletteColors.boundBackdrop(center.value.toArgb())),
+                1f to PhoneBackground,
                 startY = rect.top, endY = rect.bottom
             )
             drawRoundRect(brush, rect.topLeft, rect.size, CornerRadius(mix(20.dp.toPx(), 0f, value)))

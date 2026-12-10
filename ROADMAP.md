@@ -145,6 +145,8 @@ New suggestions become planned scope only after agreement.
   view. Queue opens within that scene and has its own viewport.
 - [ ] Verify device visuals and motion, large font/IME/cutouts, rapid reversals, Queue and lyrics,
   notification entry, pairing and screen-off recovery with a paired Phone and player.
+- [ ] Measure line/word alignment with known-good timecodes and verify automatic lyric recovery
+  and dark-theme contrast on the current paired debug builds.
 
 Implementation and parity checks are recorded in [docs/compose-ui.md](docs/compose-ui.md).
 Phone and Server retain their published version numbers. The Compose branch is unreleased.

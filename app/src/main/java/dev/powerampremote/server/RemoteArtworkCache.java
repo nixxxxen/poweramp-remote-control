@@ -1,7 +1,6 @@
 package dev.powerampremote.server;
 
 import android.graphics.Bitmap;
-import android.os.SystemClock;
 
 import java.io.ByteArrayOutputStream;
 import java.util.concurrent.ExecutorService;
@@ -57,11 +56,7 @@ final class RemoteArtworkCache implements AutoCloseable {
         }
         if (artworkId <= 0L || bitmap == null) {
             current.set(null);
-            stateStore.setArtworkAvailable(
-                    artworkId,
-                    false,
-                    SystemClock.elapsedRealtime()
-            );
+            stateStore.setArtworkAvailable(artworkId, false);
             return;
         }
 
@@ -73,27 +68,15 @@ final class RemoteArtworkCache implements AutoCloseable {
                 }
                 if (encoded == null) {
                     current.set(null);
-                    stateStore.setArtworkAvailable(
-                            artworkId,
-                            false,
-                            SystemClock.elapsedRealtime()
-                    );
+                    stateStore.setArtworkAvailable(artworkId, false);
                     return;
                 }
                 current.set(new Payload(artworkId, requestGeneration, "image/jpeg", encoded));
-                stateStore.setArtworkAvailable(
-                        artworkId,
-                        true,
-                        SystemClock.elapsedRealtime()
-                );
+                stateStore.setArtworkAvailable(artworkId, true);
             });
         } catch (RejectedExecutionException ignored) {
             current.set(null);
-            stateStore.setArtworkAvailable(
-                    artworkId,
-                    false,
-                    SystemClock.elapsedRealtime()
-            );
+            stateStore.setArtworkAvailable(artworkId, false);
         }
     }
 

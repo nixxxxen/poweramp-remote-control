@@ -48,6 +48,73 @@ public class LyricsRuntimeStateTest {
         state.select("a",9,1L,23); assertTrue(state.needsRequest());
     }
 
+    @Test public void transientFailureRecoversOnceFromItsScheduledGenerationAndBecomesReady() {
+        LyricsRuntimeState state = new LyricsRuntimeState();
+        assertTrue(state.select("a", 41, 1L, 0));
+        long first = state.begin();
+        assertTrue(state.complete(first, RemoteLyrics.status(41, "stale_track"), 5));
+        assertEquals("loading", state.snapshot().status);
+        assertEquals(350L, state.recoveryDelayMilliseconds(first));
+        for (int tick = 0; tick < 100; tick++) {
+            assertFalse(state.select("a", 41, 1L, tick));
+            assertFalse(state.needsRequest());
+        }
+        assertTrue(state.allowRecovery(first));
+        assertFalse(state.allowRecovery(first));
+        assertTrue(state.needsRequest());
+        long second = state.begin();
+        assertFalse(state.complete(first, ready(41), 355));
+        assertTrue(state.complete(second, ready(41), 365));
+        assertTrue(state.ready());
+        assertFalse(state.needsRequest());
+        assertEquals(-1L, state.recoveryDelayMilliseconds(second));
+    }
+
+    @Test public void rapidSelectionCancelsOldTimersAndBoundsRecovery() {
+        LyricsRuntimeState state = new LyricsRuntimeState();
+        state.select("a", 41, 1L, 0);
+        long first = state.begin();
+        state.complete(first, RemoteLyrics.status(41, "cancelled"), 1);
+        state.select("a", 42, 1L, 2);
+        long middle = state.begin();
+        state.select("a", 43, 1L, 3);
+        assertFalse(state.allowRecovery(first));
+        assertFalse(state.complete(middle, ready(42), 4));
+        for (long expectedDelay : new long[]{350, 1_200, -1}) {
+            long active = state.begin();
+            state.complete(active, RemoteLyrics.retryableReadError(43), 20);
+            assertEquals(expectedDelay, state.recoveryDelayMilliseconds(active));
+            assertFalse(state.needsRequest());
+            assertEquals(expectedDelay >= 0, state.allowRecovery(active));
+        }
+        assertEquals("read_error", state.snapshot().status);
+        state.retry();
+        assertTrue(state.needsRequest());
+    }
+
+    @Test public void terminalFailuresAndDuplicateCompletionsLeaveNoRecovery() {
+        for (String status : new String[]{"not_found", "server_unsupported", "access_required", "auth_required", "read_error"}) {
+            LyricsRuntimeState state = new LyricsRuntimeState();
+            state.select("a", 41, 1L, 0);
+            long request = state.begin();
+            assertTrue(state.complete(request, RemoteLyrics.status(41, status), 1));
+            assertEquals(status, state.snapshot().status);
+            assertEquals(-1L, state.recoveryDelayMilliseconds(request));
+            assertFalse(state.complete(request, ready(41), 2));
+            assertFalse(state.needsRequest());
+        }
+    }
+
+    @Test public void anEmptySnapshotDoesNotDiscardReadyAudioForTheSameServer() {
+        LyricsRuntimeState state = new LyricsRuntimeState();
+        state.select("a", 41, 1L, 0);
+        RemoteLyrics value = ready(41);
+        assertTrue(state.complete(state.begin(), value, 1));
+        state.select("a", 0, 1L, 2);
+        state.select("a", 41, 1L, 3);
+        assertSame(value, state.snapshot());
+    }
+
     @Test public void lineSeekFloorsMillisecondsAndRequiresExactLiveViewIdentity() {
         assertEquals(Integer.valueOf(1),LyricsSeekPolicy.seconds(1250L,180,true,"a/entry1","a/entry1"));
         assertEquals(Integer.valueOf(0),LyricsSeekPolicy.seconds(999L,180,true,"a/entry1","a/entry1"));

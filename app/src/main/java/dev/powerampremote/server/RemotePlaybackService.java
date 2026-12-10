@@ -460,8 +460,7 @@ public final class RemotePlaybackService extends Service implements PowerampClie
         stateStore.setVolume(
                 state.volume,
                 state.volumeMax,
-                state.controlAvailable,
-                SystemClock.elapsedRealtime()
+                state.controlAvailable
         );
     }
 
@@ -540,7 +539,7 @@ public final class RemotePlaybackService extends Service implements PowerampClie
         if (!lifecycle.isRunning() || !powerampClient.setRating(rating)) {
             return false;
         }
-        stateStore.setRating(rating, SystemClock.elapsedRealtime());
+        stateStore.setRating(rating);
         return true;
     }
 
@@ -581,7 +580,7 @@ public final class RemotePlaybackService extends Service implements PowerampClie
 
     @Override
     public void onShuffleModeChanged(int shuffleMode) {
-        stateStore.setShuffleMode(shuffleMode, SystemClock.elapsedRealtime());
+        stateStore.setShuffleMode(shuffleMode);
     }
 
     @Override

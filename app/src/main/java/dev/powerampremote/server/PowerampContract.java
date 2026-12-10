@@ -35,6 +35,7 @@ final class PowerampContract {
     static final String EXTRA_TABLE = "table";
     static final String EXTRA_TRACK = "track";
     static final String EXTRA_STATE = "state";
+    static final String EXTRA_TIMESTAMP = "ts";
     static final String EXTRA_RATING = "rating";
     static final String EXTRA_SHUFFLE = "shuffle";
 

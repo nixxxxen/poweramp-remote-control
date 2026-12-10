@@ -5,19 +5,30 @@ import android.util.Log;
 
 import java.util.LinkedHashMap;
 import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 
 /** One bounded service-owned reader, one pending job, short-lived in-memory text only. */
 final class LyricsRepository implements AutoCloseable {
-    static final long READ_TIMEOUT_MILLISECONDS = 5000;
-    private static final long CACHE_TTL_MILLISECONDS = 60_000;
+    static final long READ_TIMEOUT_MILLISECONDS = 5_000L;
+    private static final long CACHE_TTL_MILLISECONDS = 60_000L;
     private static final int MAX_CACHE_ENTRIES = 8;
-    interface Loader { LyricsResult read(long id, LibraryCancellation cancellation); }
+
+    interface Loader {
+        LyricsResult read(long id, LibraryCancellation cancellation);
+    }
+
     private final Loader reader;
-    private final java.util.function.LongSupplier clock;
-    private final java.util.function.Consumer<String> diagnostics;
+    private final LongSupplier clock;
+    private final Consumer<String> diagnostics;
     private final long timeout;
     private final ThreadPoolExecutor worker = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(1), runnable -> {
@@ -36,8 +47,7 @@ final class LyricsRepository implements AutoCloseable {
                 message -> Log.i("LocalLyrics", message), READ_TIMEOUT_MILLISECONDS);
     }
 
-    LyricsRepository(Loader reader, java.util.function.LongSupplier clock,
-                     java.util.function.Consumer<String> diagnostics, long timeout) {
+    LyricsRepository(Loader reader, LongSupplier clock, Consumer<String> diagnostics, long timeout) {
         this.reader = reader;
         this.clock = clock;
         this.diagnostics = diagnostics;
@@ -57,10 +67,10 @@ final class LyricsRepository implements AutoCloseable {
 
     private void invalidateJob() {
         generation++;
-        if (active != null) {
-            active.cancellation.cancel();
-            if (active.future != null) active.future.cancel(true);
-            active = null;
+        Job obsolete = active;
+        active = null;
+        if (obsolete != null) {
+            obsolete.cancel();
             worker.purge();
         }
     }
@@ -68,8 +78,9 @@ final class LyricsRepository implements AutoCloseable {
     LyricsResult request(long id, LibraryCancellation callerCancellation) {
         final Job job;
         synchronized (this) {
-            if (closed) return LyricsResult.status(id, LyricsResult.Status.CANCELLED);
-            if (callerCancellation.isCancelled()) return LyricsResult.status(id, LyricsResult.Status.CANCELLED);
+            if (closed || callerCancellation.isCancelled()) {
+                return LyricsResult.status(id, LyricsResult.Status.CANCELLED);
+            }
             if (id <= 0) return LyricsResult.status(id, LyricsResult.Status.NO_TRACK);
             if (currentId != id) return LyricsResult.status(id, LyricsResult.Status.STALE_TRACK);
             Cached cached = cache.get(id);
@@ -80,54 +91,69 @@ final class LyricsRepository implements AutoCloseable {
                 Job next = new Job(generation);
                 active = next;
                 try {
-                    next.future = worker.submit(() -> {
-                        long start = clock.getAsLong();
-                        LyricsResult result = reader.read(id, next.cancellation);
-                        diagnostics.accept("read trackRealId=" + id + " status=" + result.status.name()
-                                + " source=" + result.source + " lines=" + result.lines.size()
-                                + " durationMs=" + (clock.getAsLong() - start));
-                        return result;
-                    });
-                } catch (java.util.concurrent.RejectedExecutionException exception) {
+                    next.task = worker.submit(() -> read(id, next));
+                } catch (RejectedExecutionException exception) {
                     active = null;
                     return LyricsResult.status(id, LyricsResult.Status.PROVIDER_UNAVAILABLE);
                 }
             }
             job = active;
+            job.waiters++;
         }
-        callerCancellation.attach(job::cancel);
+
+        // Every caller can leave immediately. The read is shared with any remaining waiters.
+        CompletableFuture<LyricsResult> response = new CompletableFuture<>();
+        job.result.whenComplete((value, error) -> {
+            if (error == null) response.complete(value);
+            else response.cancel(false);
+        });
+        callerCancellation.attach(() -> response.cancel(false));
         try {
-            LyricsResult result = job.future.get(timeout, TimeUnit.MILLISECONDS);
+            LyricsResult result = response.get(timeout, TimeUnit.MILLISECONDS);
             synchronized (this) {
                 if (closed || job.generation != generation || id != currentId) {
                     return LyricsResult.status(id, LyricsResult.Status.STALE_TRACK);
                 }
-                if (callerCancellation.isCancelled()) return LyricsResult.status(id, LyricsResult.Status.CANCELLED);
-                if (result.status == LyricsResult.Status.READY) {
-                    cache.put(id, new Cached(result, clock.getAsLong()));
-                    while (cache.size() > MAX_CACHE_ENTRIES) cache.remove(cache.keySet().iterator().next());
-                }
-                if (active == job) active = null;
+                return callerCancellation.isCancelled()
+                        ? LyricsResult.status(id, LyricsResult.Status.CANCELLED) : result;
             }
-            return result;
         } catch (InterruptedException exception) {
-            job.cancel();
             Thread.currentThread().interrupt();
             return LyricsResult.status(id, LyricsResult.Status.CANCELLED);
-        } catch (java.util.concurrent.TimeoutException exception) {
-            job.cancel();
-            diagnostics.accept("read status=TIMEOUT durationMs=" + timeout);
-            return LyricsResult.status(id, LyricsResult.Status.READ_ERROR);
-        } catch (java.util.concurrent.CancellationException exception) {
+        } catch (TimeoutException exception) {
+            diagnostics.accept("read trackRealId=" + id + " generation=" + job.generation
+                    + " status=TIMEOUT durationMs=" + timeout);
+            return LyricsResult.timedOut(id);
+        } catch (CancellationException exception) {
             return LyricsResult.status(id, LyricsResult.Status.CANCELLED);
-        } catch (java.util.concurrent.ExecutionException exception) {
+        } catch (ExecutionException exception) {
             return LyricsResult.status(id, LyricsResult.Status.READ_ERROR);
         } finally {
             callerCancellation.detach();
             synchronized (this) {
-                if (active == job && job.future.isDone()) active = null;
-                worker.purge();
+                if (--job.waiters == 0 && active == job) invalidateJob();
             }
+        }
+    }
+
+    private void read(long id, Job job) {
+        long start = clock.getAsLong();
+        LyricsResult result;
+        try {
+            result = reader.read(id, job.cancellation);
+        } catch (RuntimeException exception) {
+            result = LyricsResult.status(id, LyricsResult.Status.READ_ERROR);
+        }
+        diagnostics.accept("read trackRealId=" + id + " generation=" + job.generation
+                + " status=" + result.status.name() + " durationMs=" + (clock.getAsLong() - start));
+        synchronized (this) {
+            if (active != job || closed || job.generation != generation || currentId != id) return;
+            if (result.status == LyricsResult.Status.READY) {
+                cache.put(id, new Cached(result, clock.getAsLong()));
+                while (cache.size() > MAX_CACHE_ENTRIES) cache.remove(cache.keySet().iterator().next());
+            }
+            active = null;
+            job.result.complete(result);
         }
     }
 
@@ -141,14 +167,20 @@ final class LyricsRepository implements AutoCloseable {
     private static final class Job {
         final long generation;
         final LibraryCancellation cancellation = new LibraryCancellation();
-        Future<LyricsResult> future;
-        Job(long generation) { this.generation = generation; }
-        void cancel() { cancellation.cancel(); future.cancel(true); }
+        final CompletableFuture<LyricsResult> result = new CompletableFuture<>();
+        Future<?> task;
+        int waiters;
+
+        Job(long generation) {
+            this.generation = generation;
+        }
+
+        void cancel() {
+            result.cancel(false);
+            if (task != null) task.cancel(true);
+            cancellation.cancel();
+        }
     }
 
-    private static final class Cached {
-        final LyricsResult result;
-        final long createdAt;
-        Cached(LyricsResult result, long createdAt) { this.result = result; this.createdAt = createdAt; }
-    }
+    private record Cached(LyricsResult result, long createdAt) { }
 }

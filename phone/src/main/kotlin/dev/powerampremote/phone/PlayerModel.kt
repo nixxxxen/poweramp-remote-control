@@ -110,7 +110,9 @@ internal class PlayerModel(
     private var latestLyrics: RemoteLyrics? = null
     private var latestLyricsServer: String? = null
     private var readingRestore: Bundle? = null
-    var lyricsPositionKnown by mutableStateOf(false)
+    var confirmedPlayback by mutableStateOf<PlaybackUiSnapshot?>(null)
+        private set
+    var lyricsPosition by mutableLongStateOf(-1L)
         private set
 
     fun onConnection(next: ConnectionUi) {
@@ -143,7 +145,7 @@ internal class PlayerModel(
         val identity = next.takeIf { it.hasTrack }?.trackIdentity()
         if (trackIdentity != identity) {
             trackIdentity = identity
-            lyricsPositionKnown = false
+            confirmedPlayback = null
             progress.onTrackChanged(durationMs(next))
             immediateProgress = true
             ratingTarget.clear()
@@ -164,23 +166,34 @@ internal class PlayerModel(
     }
 
     fun onPlayback(snapshot: PlaybackUiSnapshot) {
-        lyricsPositionKnown = rawState?.positionSeconds != null
+        if (confirmedPlayback === snapshot && !runtime.replaying) return
+        confirmedPlayback = snapshot
         progress.onSnapshot(snapshot, now(), durationMs(rawState),
             immediateProgress || runtime.replaying, ValueAnimator.areAnimatorsEnabled())
-        // A replay can include the service's frozen snapshot during temporary network loss.
+        // The service delivers its frozen anchor on disconnect. The slider can also stop
+        // locally when the visible host unbinds.
         if (!connection.connected) progress.freezeAt(now())
         immediateProgress = false
         refreshPosition()
     }
 
     fun samplePosition() {
-        position = progress.positionMillisecondsAt(now())
+        val sampleTime = now()
+        position = progress.positionMillisecondsAt(sampleTime)
+        lyricsPosition = confirmedPlayback?.confirmedPositionMillisecondsAt(sampleTime) ?: -1L
     }
 
-    fun canTick() = progress.shouldRunContinuousUpdates(
-        true, connection.connected,
-        rawState?.let { it.playbackState == "playing" && it.hasTrack && durationMs(it) > 0 } == true
-    ) && (position < durationMs(rawState) || progress.hasPendingSeek())
+    fun needsLyricSamples() = lyricsVisible && lyrics?.synced == true
+
+    fun canTick(): Boolean {
+        if (!connection.connected || confirmedPlayback?.isAdvancing != true) return false
+        val duration = durationMs(rawState)
+        val lyricsAdvancing = needsLyricSamples() && (duration <= 0L || lyricsPosition < duration)
+        val sliderAdvancing = duration > 0L && progress.shouldRunContinuousUpdates(
+            true, true, rawState?.let { it.playbackState == "playing" && it.hasTrack } == true
+        ) && (position < duration || progress.hasPendingSeek())
+        return lyricsAdvancing || sliderAdvancing
+    }
 
     fun pausedSeekTimeout() = progress.pendingTimeoutDelayMilliseconds(now())
 
@@ -302,7 +315,7 @@ internal class PlayerModel(
         metadataKey = null
         metadata = null
         trackIdentity = null
-        lyricsPositionKnown = false
+        confirmedPlayback = null
         progress.onTrackChanged(0)
         immediateProgress = true
         clearTargets()
@@ -454,6 +467,7 @@ internal class PlayerModel(
         lyricsVisible = !lyricsVisible
         binder?.setLyricsVisible(lyricsVisible)
         saveReading()
+        refreshPosition()
     }
 
     fun retryLyrics() {
@@ -463,7 +477,9 @@ internal class PlayerModel(
     fun onLyrics(serverId: String?, result: RemoteLyrics) {
         latestLyrics = result
         latestLyricsServer = serverId
+        val wasTimed = needsLyricSamples()
         updateLyrics()
+        if (wasTimed != needsLyricSamples()) refreshPosition()
     }
 
     private fun updateLyrics() {

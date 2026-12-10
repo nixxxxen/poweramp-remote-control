@@ -166,16 +166,17 @@ private fun PlayerStage(
     }
 }
 
-private data class TrackHeading(val title: String, val artist: String?, val album: String?)
+private data class TrackHeading(val title: String, val artist: String?, val album: String?, val hasTrack: Boolean)
 
 @Composable
 private fun TrackDetails(state: RemoteState?, compact: Boolean = false) {
     val header = if (state == null) {
-        TrackHeading(stringResource(R.string.waiting_title), null, null)
+        TrackHeading(stringResource(R.string.waiting_title), null, null, false)
     } else TrackHeading(
         state.title?.takeIf(String::isNotBlank) ?: stringResource(R.string.unknown_title),
         state.artist?.takeIf(String::isNotBlank) ?: stringResource(R.string.unknown_artist),
-        state.album?.takeIf(String::isNotBlank) ?: stringResource(R.string.unknown_album)
+        state.album?.takeIf(String::isNotBlank) ?: stringResource(R.string.unknown_album),
+        true
     )
     Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
         AnimatedContent(
@@ -188,7 +189,8 @@ private fun TrackDetails(state: RemoteState?, compact: Boolean = false) {
         ) { target ->
             Column(Modifier.fillMaxWidth()) {
                 Text(target.title, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge)
+                    style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge,
+                    color = if (target.hasTrack) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                 target.artist?.let {
                     Text(it, Modifier.padding(top = 2.dp), maxLines = 1,
                         overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium,
@@ -216,7 +218,7 @@ private fun TrackFacts(state: RemoteState?) {
             formatter.bitDepth(state) to MetadataChipStylePolicy.bitDepth(state.bitsPerSample),
             formatter.sampleRate(state) to MetadataChipStylePolicy.sampleRate(state.sampleRate),
             formatter.bitrate(state) to MetadataChipStylePolicy.bitrate(state.bitRate)
-        ).mapNotNull { (text, style) -> text?.let { it to Color(context.getColor(MetadataChipColors.resource(style))) } }
+        ).mapNotNull { (text, style) -> text?.let { it to Color(PhonePaletteColors.metadataText(context.getColor(MetadataChipColors.resource(style)))) } }
     }
     if (facts.isNotEmpty()) {
         FlowRow(
@@ -224,7 +226,7 @@ private fun TrackFacts(state: RemoteState?) {
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             facts.forEach { (text, color) ->
-                Text(text, Modifier.background(Color(0xff20242c), CardShape).padding(horizontal = 8.dp, vertical = 4.dp),
+                Text(text, Modifier.background(Color(PhonePaletteColors.METADATA_BACKGROUND), CardShape).padding(horizontal = 8.dp, vertical = 4.dp),
                     color = color, style = MaterialTheme.typography.labelMedium)
             }
         }
@@ -479,8 +481,9 @@ internal fun PlayerFrameSampling(player: PlayerModel) {
             snapshotFlow { player.clockVersion }.collectLatest {
                 player.samplePosition()
                 while (player.canTick()) {
-                    if (android.animation.ValueAnimator.areAnimatorsEnabled()) withFrameNanos { }
-                    else delay(PlaybackProgressCoordinator.REDUCED_MOTION_TICK_MILLISECONDS)
+                    if (player.needsLyricSamples() || android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                        withFrameNanos { }
+                    } else delay(PlaybackProgressCoordinator.REDUCED_MOTION_TICK_MILLISECONDS)
                     player.samplePosition()
                 }
                 val timeout = player.pausedSeekTimeout()

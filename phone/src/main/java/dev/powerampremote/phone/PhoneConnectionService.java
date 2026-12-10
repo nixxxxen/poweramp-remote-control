@@ -155,6 +155,8 @@ public final class PhoneConnectionService extends MediaSessionService
         boolean forgetPairing() {
             if (controller == null) return false;
             currentState = null;
+            currentStateServerId = null;
+            playbackConnectionGeneration = -1;
             lyricsReadingState = null;
             currentPlaybackSnapshot = null;
             currentArtwork = null;
@@ -380,6 +382,7 @@ public final class PhoneConnectionService extends MediaSessionService
             RemoteClientController.Status.SEARCHING;
     private long currentRetryDelayMilliseconds;
     private RemoteState currentState;
+    private int playbackConnectionGeneration = -1;
     private String currentStateServerId;
     private boolean lyricsVisible;
     private android.os.Bundle lyricsReadingState;
@@ -671,8 +674,10 @@ public final class PhoneConnectionService extends MediaSessionService
             RemoteClientController.Status status,
             long retryDelayMilliseconds
     ) {
-        if (!isConnectedStatus(status) && isConnectedStatus(currentStatus)
-                && currentPlaybackSnapshot != null) {
+        boolean freezingPlayback = !isConnectedStatus(status) && isConnectedStatus(currentStatus)
+                && currentPlaybackSnapshot != null;
+        if (freezingPlayback) {
+            playbackConnectionGeneration = -1;
             currentPlaybackSnapshot = currentPlaybackSnapshot.frozenAt(
                     SystemClock.elapsedRealtime()
             );
@@ -689,6 +694,9 @@ public final class PhoneConnectionService extends MediaSessionService
             remoteSessionPlayer.updateConnection(isConnectedStatus(status));
         }
         publishCurrentStatus();
+        if (freezingPlayback) {
+            for (Listener listener : listeners) listener.onPlaybackSnapshot(currentPlaybackSnapshot);
+        }
         updateNotification();
     }
 
@@ -723,12 +731,15 @@ public final class PhoneConnectionService extends MediaSessionService
 
     @Override
     public void onStateChanged(RemoteState state, long receivedRealtimeMilliseconds) {
+        String serverId = controller == null ? null : controller.pairedServerId();
+        int generation = controller == null ? -1 : controller.libraryConnectionGeneration();
+        boolean sameConnection = generation >= 0 && generation == playbackConnectionGeneration
+                && serverId != null && serverId.equals(currentStateServerId);
+        currentPlaybackSnapshot = PlaybackUiSnapshot.reconcile(
+                currentPlaybackSnapshot, currentState, state, receivedRealtimeMilliseconds, sameConnection);
         currentState = state;
-        currentStateServerId = controller == null ? null : controller.pairedServerId();
-        currentPlaybackSnapshot = PlaybackUiSnapshot.anchor(
-                state,
-                receivedRealtimeMilliseconds
-        );
+        currentStateServerId = serverId;
+        playbackConnectionGeneration = generation;
         if (remoteSessionPlayer != null) {
             remoteSessionPlayer.updateRemoteState(state, currentPlaybackSnapshot);
         }

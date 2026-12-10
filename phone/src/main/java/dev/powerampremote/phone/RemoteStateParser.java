@@ -27,6 +27,18 @@ final class RemoteStateParser {
         Integer rating = nullableNonNegativeInt(values, "rating");
         if (rating != null && rating > 5) throw new IllegalArgumentException("invalid rating");
 
+        Integer positionSeconds = nullableNonNegativeInt(values, "positionSeconds");
+        Long positionMilliseconds = optionalNonNegativeLong(values, "positionMilliseconds");
+        Long positionAnchorRevision = optionalNonNegativeLong(values, "positionAnchorRevision");
+        // Partial or inconsistent timing hints fall back to the original API v1 seconds.
+        if (positionSeconds == null || positionMilliseconds == null
+                || positionMilliseconds / 1_000L != positionSeconds) {
+            positionMilliseconds = null;
+        }
+        if (positionMilliseconds == null || positionAnchorRevision != null && positionAnchorRevision > revision) {
+            positionAnchorRevision = null;
+        }
+
         return new RemoteState(
                 revision,
                 requiredBoolean(values, "powerampAvailable"),
@@ -47,7 +59,7 @@ final class RemoteStateParser {
                 nullableNonNegativeInt(values, "positionInList"),
                 nullableNonNegativeInt(values, "listSize"),
                 nullableNonNegativeInt(values, "durationSeconds"),
-                nullableNonNegativeInt(values, "positionSeconds"),
+                positionSeconds,
                 playbackState,
                 rating,
                 nullableBoolean(values, "liked"),
@@ -59,7 +71,9 @@ final class RemoteStateParser {
                 nullableBoolean(values, "volumeControlAvailable"),
                 nullablePositiveLong(values, "trackId"),
                 nullablePositiveLong(values, "trackRealId"),
-                nullablePositiveLong(values, "lyricsAccessVersion")
+                nullablePositiveLong(values, "lyricsAccessVersion"),
+                positionMilliseconds,
+                positionAnchorRevision
         );
     }
 
@@ -98,6 +112,10 @@ final class RemoteStateParser {
             throw new IllegalArgumentException("integer out of range: " + key);
         }
         return (int) number;
+    }
+
+    private static Long optionalNonNegativeLong(Map<String, Object> values, String key) {
+        return values.get(key) instanceof Long value && value >= 0L ? value : null;
     }
 
     private static Long nullablePositiveLong(Map<String, Object> values, String key) {

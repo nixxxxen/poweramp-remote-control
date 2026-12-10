@@ -80,6 +80,9 @@ final class PowerampClient implements AutoCloseable {
     private int lastPlaybackCommand = Integer.MIN_VALUE;
     private int lastEnabledShuffleMode = PowerampContract.ShuffleModes.SONGS;
     private Future<?> albumArtTask;
+    private StatusSample lastStatusSample;
+
+    private record StatusSample(long timestamp, int state, int positionSeconds) { }
 
     private final Runnable delayedPlayingModeRefresh = this::refreshPlayingModeSnapshot;
     private final Runnable delayedPositionRefresh = () -> {
@@ -138,6 +141,7 @@ final class PowerampClient implements AutoCloseable {
             return;
         }
         started = true;
+        lastStatusSample = null;
 
         boolean installed = isPowerampInstalled();
         listener.onAvailabilityChanged(installed);
@@ -660,7 +664,6 @@ final class PowerampClient implements AutoCloseable {
         if (intent == null || !PowerampContract.ACTION_STATUS_CHANGED.equals(intent.getAction())) {
             return false;
         }
-        boolean trackRefreshed = processTrackIntent(intent);
         Bundle extras = safeExtras(intent);
         int state = readBoundedInt(
                 extras,
@@ -676,6 +679,16 @@ final class PowerampClient implements AutoCloseable {
                 MAX_TRACK_SECONDS,
                 -1
         );
+        long timestamp = readLongPrefer(null, extras, PowerampContract.EXTRA_TIMESTAMP, 0L);
+        if (timestamp > 0) {
+            // The documented timestamp identifies a sticky event. Playback still uses elapsed time.
+            StatusSample sample = new StatusSample(timestamp, state, position);
+            if (sample.equals(lastStatusSample)) return false;
+            lastStatusSample = sample;
+        } else {
+            lastStatusSample = null;
+        }
+        boolean trackRefreshed = processTrackIntent(intent);
         listener.onPlaybackStateChanged(state, position);
         return trackRefreshed;
     }

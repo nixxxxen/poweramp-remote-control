@@ -1,6 +1,6 @@
 # Phone UI migration
 
-The complete migration is on `codex/phone-ui-redesign` at base `ce22d59`. The branch retains
+The complete migration is `de8e0b0` on `codex/phone-ui-redesign`, based on `ce22d59`. The branch retains
 the enhanced-lyrics checkpoint `72c18d5` and first Compose slice `2f25a89`. The installed
 application ID, private preferences, request formats, services and release version numbers are
 retained.
@@ -10,7 +10,9 @@ retained.
 The library uses a neutral dark surface, large section titles, and compact rows or category
 cards. The same spacing, typography, 48 dp actions and selection states carry through Search,
 Queue and settings. The current cover supplies a contrast-checked accent and the background
-colors of the expanded player. File metadata keeps its fixed colors. The same measured artwork
+colors of the expanded player. A root Surface supplies the theme's text color to each ordinary
+screen. Artwork accents remain readable against the actual gradient during palette transitions.
+File metadata keeps its fixed color families with a contrast floor. The same measured artwork
 moves between the mini-player and the full player as the surface expands, and recedes into the
 lyrics pane. Buttons morph continuously and the Queue sheet rises over a dimmed, stationary
 player. Compose transitions use the system animation duration scale.
@@ -151,9 +153,10 @@ routes and dialogs. `BrowseModel` owns the navigation stack, list/query viewport
 pages and request gates. `PlayerModel` adapts playback, palette, local control targets and lyrics
 reading. `PhoneRuntime` attaches one listener while the Activity is started. Compose collects
 connection state with lifecycle awareness. The service replays the original playback snapshot
-only for the current paired Server. The player samples the snapshot through the existing
-progress coordinator. Active lyric drawing reads this sample in the draw phase, the seek leaf
-reads it at frame rate, and the elapsed label changes by second. Sampling pauses outside the
+only for the current paired Server. The seek leaf uses the progress coordinator for cosmetic
+motion. Lyric row selection and active fragment drawing sample the same service anchor directly,
+independent of pending slider state. A new confirmed timing sample also snaps the following
+viewport to the current line. The elapsed label changes by second. Sampling pauses outside the
 visible full-player scene or while the host is stopped.
 
 Native rows reuse the original track and representative artwork requests and caches. Selection,

@@ -48,10 +48,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-internal val PhoneBackground = Color(0xff111318)
-internal val PhoneCard = Color(0xff1d2027)
-internal val PhonePanel = Color(0xff262a33)
-private val DefaultAccent = Color(0xffa4ded2)
+internal val PhoneBackground = Color(PhonePaletteColors.BACKGROUND)
+internal val PhoneCard = Color(PhonePaletteColors.CARD)
+internal val PhonePanel = Color(PhonePaletteColors.PANEL)
 internal val ScreenPadding = 18.dp
 internal val ActionSize = 48.dp
 internal val PrimaryPlayerActionSize = 64.dp
@@ -80,16 +79,16 @@ internal object PhoneMotion {
 internal fun PhoneTheme(palette: ArtworkPalette, content: @Composable () -> Unit) {
     val scheme = remember(palette) {
         darkColorScheme(
-            primary = if (palette == ArtworkPalette.FALLBACK) DefaultAccent else Color(LyricsColors.active(palette)),
+            primary = Color(PhonePaletteColors.accent(palette)),
             onPrimary = PhoneBackground,
             primaryContainer = PhonePanel,
             onPrimaryContainer = Color(0xffe6f4f1),
             background = PhoneBackground,
-            onBackground = Color(0xfff0f1f5),
+            onBackground = Color(PhonePaletteColors.TEXT),
             surface = PhoneCard,
-            onSurface = Color(0xfff0f1f5),
+            onSurface = Color(PhonePaletteColors.TEXT),
             surfaceContainer = PhonePanel,
-            onSurfaceVariant = Color(0xffb7beca),
+            onSurfaceVariant = Color(PhonePaletteColors.SECONDARY_TEXT),
             outline = Color(0xff555d6c),
             outlineVariant = Color(0xff373e49),
             error = Color(0xffffb4a9)
@@ -156,7 +155,7 @@ internal fun ActionTarget(
 
 @Composable
 internal fun actionColor(enabled: Boolean, active: Boolean = false): Color = when {
-    !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = .38f)
+    !enabled -> Color(PhonePaletteColors.DISABLED_CONTENT)
     active -> MaterialTheme.colorScheme.primary
     else -> MaterialTheme.colorScheme.onSurface
 }

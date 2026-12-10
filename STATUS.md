@@ -16,9 +16,55 @@ SHA-256 digests match the verified local bundle below. Phone includes the connec
 Server is the exact previously published `0.11.0` binary. Earlier Library/Queue signed validation
 is retained separately as historical evidence.
 
+## Compose lyrics timing, contrast and read recovery — unreleased (2026-12-05)
+
+Baseline Compose migration is committed as `de8e0b0` on `codex/phone-ui-redesign`. The fixes
+below form an unreleased checkpoint. They retain Server `0.11.0` / code 14 and Phone `0.8.0` / code 17.
+
+- Metadata and volume mutations previously converted the Server's position back to seconds and
+  started a fresh anchor, repeatedly discarding fractions. The Server now retains that anchor
+  through presentation-only updates. API v1 adds the extrapolated sample and its timing revision.
+  Phone keeps the initial receipt-time anchor for that revision in the same connection. Lyrics
+  row and word fill sample that anchor directly. Slider correction, preview and pending seek stay
+  local to the slider. The Poweramp Intent API still reports in-track position in whole seconds.
+  [Poweramp API source](https://github.com/maxmpz/powerampapi/blob/60cac5a24348bde03e0619c0ab891bd752750b92/poweramp_api_lib/src/main/java/com/maxmpz/poweramp/player/PowerampAPI.java#L1442-L1467)
+- The root `Box` previously left the inherited Material text color unresolved for unstyled
+  labels. The app now seeds the dark background's content color through a root `Surface`.
+  Primary, secondary and disabled roles are distinct. The artwork accent and metadata families
+  are checked against their dark surfaces. The animated gradient stays inside the same contrast
+  envelope and the no-artwork palette is neutral.
+- A cancelled Server caller previously cancelled the shared read. On Phone, a transient response
+  also consumed the sole attempt until manual Retry or a connection change. Server read waiters
+  now cancel independently and the worker drops obsolete queued jobs. Phone permits up to two
+  delayed generation-checked attempts for explicit transient failures. The same underlying
+  audio continues to share prefetch and ready text across repeated Queue occurrences.
+
+### Verification
+
+One clean pinned-wrapper debug run with JDK 21 and local SDK 36 completed all 107 tasks. Server
+passed **179/179** JVM tests in 33 suites. Phone passed **268/268** in 55 suites. Both lint reports
+show no issues. Focused fixtures cover repeated non-playback events, the legacy/API v1 sample
+pair, pause/resume, both seek directions, playback rebind, karaoke during slider drag/pending
+seek, coalesced reader cancellation, fast A → B → C, bounded recovery and neutral/saturated
+palette contrast. Existing Poweramp controls, metadata, transport and Web UI suites pass.
+
+Both debug APKs retain their package IDs, SDKs and versions. APK Signature Scheme v2 and 16 KiB
+ZIP alignment pass with Build Tools 36.0.0. Both certificates match the published versions.
+Install both APKs for the new timing contract.
+
+| Debug APK | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `outputs/compose-lyrics-fixes/server-debug.apk` | 3,895,703 | `d0d277969e42589f468486d1630589837c63139c8c04ba5694b7caf8dc17fe7f` |
+| `outputs/compose-lyrics-fixes/phone-debug.apk` | 13,604,526 | `fb016097cb2ce6d99825f70186eb427304de748afb38b570845d486b3e78998f` |
+
+ADB showed no connected device. Real timing against known-good lyrics, appearance on a Phone,
+and recovery during physical track changes remain open. Whole-second Poweramp samples,
+connection latency and file timing can still affect measured alignment. `git diff --check`
+passes.
+
 ## Compose Phone UI — unreleased (2026-12-04)
 
-`codex/phone-ui-redesign`, base `ce22d59`. One Compose host now covers Library, Search, Settings,
+`codex/phone-ui-redesign`, commit `de8e0b0` based on `ce22d59`. One Compose host now covers Library, Search, Settings,
 Player devices, About, dialogs, mini/full Player, Lyrics and Queue. Existing Phone preferences,
 stable row/occurrence identities, page gates, artwork caches, service-owned lyric retention and
 the receipt-time playback anchor are reused. The legacy Activity navigation, list adapters and
@@ -420,7 +466,7 @@ Remaining manual matrix — **not marked passed**:
 During the agent's device audit only R4 was connected; no saved Bearer token was read and no
 direct HTTP device test is claimed. The maintainer subsequently confirmed basic Phone operation
 with the prepared APKs, separately from that audit.
-Precise karaoke timing is not promised: API playback anchors remain second-granularity. Other
+Precise karaoke timing is not promised: the upstream Poweramp position is second-granularity. Other
 document providers, streams/CUE, non-UTF-8 LRC, ID3/MP4/Ogg and broader Android/OEM coverage remain
 outside this prototype. No Phone manual matrix is marked complete.
 

@@ -24,6 +24,8 @@ final class RemoteState {
     final Integer listSize;
     final Integer durationSeconds;
     final Integer positionSeconds;
+    final Long positionMilliseconds;
+    final Long positionAnchorRevision;
     final String playbackState;
     final Integer rating;
     final Boolean liked;
@@ -98,7 +100,28 @@ final class RemoteState {
             Boolean liked, Boolean disliked, Boolean shuffle, Integer shuffleMode,
             Integer volume, Integer volumeMax, Boolean volumeControlAvailable,
             Long trackId, Long trackRealId, Long lyricsAccessVersion) {
+        this(revision, powerampAvailable, hasTrack, title, artist, album, artwork,
+                fileType, fileTypeName, codec, bitsPerSample, sampleRate, bitRate,
+                sourceCategory, sourceCategoryName, sourceCategoryUri, positionInList, listSize,
+                durationSeconds, positionSeconds, playbackState, rating, liked, disliked,
+                shuffle, shuffleMode, volume, volumeMax, volumeControlAvailable,
+                trackId, trackRealId, lyricsAccessVersion, null, null);
+    }
+
+    RemoteState(long revision, boolean powerampAvailable, boolean hasTrack,
+            String title, String artist, String album, String artwork,
+            Integer fileType, String fileTypeName, String codec,
+            Integer bitsPerSample, Integer sampleRate, Integer bitRate,
+            Integer sourceCategory, String sourceCategoryName, String sourceCategoryUri,
+            Integer positionInList, Integer listSize, Integer durationSeconds,
+            Integer positionSeconds, String playbackState, Integer rating,
+            Boolean liked, Boolean disliked, Boolean shuffle, Integer shuffleMode,
+            Integer volume, Integer volumeMax, Boolean volumeControlAvailable,
+            Long trackId, Long trackRealId, Long lyricsAccessVersion,
+            Long positionMilliseconds, Long positionAnchorRevision) {
         this.lyricsAccessVersion = lyricsAccessVersion;
+        this.positionMilliseconds = positionMilliseconds;
+        this.positionAnchorRevision = positionAnchorRevision;
         this.revision = revision;
         this.powerampAvailable = powerampAvailable;
         this.hasTrack = hasTrack;

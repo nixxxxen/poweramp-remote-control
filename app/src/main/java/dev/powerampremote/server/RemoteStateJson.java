@@ -72,13 +72,11 @@ final class RemoteStateJson {
                 "durationSeconds",
                 track != null && track.durationSeconds > 0 ? track.durationSeconds : -1
         );
-        appendNullableNumber(
-                json,
-                "positionSeconds",
-                track != null && state.positionAvailable
-                        ? state.positionAt(nowMilliseconds)
-                        : -1
-        );
+        boolean positionKnown = track != null && state.positionAvailable;
+        long positionMilliseconds = positionKnown ? state.positionMillisecondsAt(nowMilliseconds) : -1;
+        appendNullableNumber(json, "positionSeconds", positionKnown ? positionMilliseconds / 1_000L : -1);
+        appendNullableNumber(json, "positionMilliseconds", positionMilliseconds);
+        appendNullableNumber(json, "positionAnchorRevision", positionKnown ? state.anchor.revision() : -1);
         appendString(json, "playbackState", playbackStateName(state.playbackState));
         appendNullableNumber(json, "rating", rating);
         appendNullableBoolean(json, "liked", rating >= 0 ? rating == 5 : null);

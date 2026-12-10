@@ -67,17 +67,32 @@ final class RemoteLyrics {
     final String source;
     final boolean synced;
     final List<Line> lines;
+    private final boolean retryable;
 
-    private RemoteLyrics(long realId, String status, String source, boolean synced, List<Line> lines) {
+    private RemoteLyrics(long realId, String status, String source, boolean synced, List<Line> lines,
+                         boolean retryable) {
         this.realId = realId;
         this.status = status;
         this.source = source;
         this.synced = synced;
+        this.retryable = retryable;
         this.lines = Collections.unmodifiableList(lines);
     }
 
     static RemoteLyrics status(long id, String status) {
-        return new RemoteLyrics(id, status, null, false, Collections.emptyList());
+        return new RemoteLyrics(id, status, null, false, Collections.emptyList(), false);
+    }
+
+    static RemoteLyrics retryableReadError(long id) {
+        return new RemoteLyrics(id, "read_error", null, false, Collections.emptyList(), true);
+    }
+
+    boolean canRecover() {
+        return switch (status) {
+            case "stale_track", "cancelled", "provider_unavailable", "no_track" -> realId > 0;
+            case "read_error" -> retryable;
+            default -> false;
+        };
     }
 
     static RemoteLyrics parse(String json, long expectedId) {
@@ -89,7 +104,10 @@ final class RemoteLyrics {
                 throw new IllegalArgumentException("Unexpected lyrics identity");
             }
             String status = root.getString("status");
-            if (!"ready".equals(status)) return status(expectedId, status);
+            if (!"ready".equals(status)) {
+                return "read_error".equals(status) && Boolean.TRUE.equals(root.opt("retryable"))
+                        ? retryableReadError(expectedId) : status(expectedId, status);
+            }
             String source = root.getString("source");
             if (!java.util.Arrays.asList("sidecar_lrc", "embedded_flac", "embedded_id3", "embedded_mp4",
                     "embedded_vorbis", "embedded_opus").contains(source)) {
@@ -132,7 +150,7 @@ final class RemoteLyrics {
                 lines.add(new Line(time, text, segments, backing));
             }
             if (synced && previous < 0) throw new IllegalArgumentException("Missing lyrics timestamps");
-            return new RemoteLyrics(expectedId, status, source, synced, lines);
+            return new RemoteLyrics(expectedId, status, source, synced, lines, false);
         } catch (JSONException exception) {
             throw new IllegalArgumentException("Invalid lyrics response");
         }

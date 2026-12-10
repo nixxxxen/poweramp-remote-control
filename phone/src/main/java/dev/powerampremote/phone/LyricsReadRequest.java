@@ -3,7 +3,7 @@ package dev.powerampremote.phone;
 import java.net.HttpURLConnection;
 import java.util.concurrent.Future;
 
-/** Closing a lyrics view cancels queued work and its read-only HTTP connection. */
+/** Cancels a superseded service read, including queued work and its HTTP connection. */
 final class LyricsReadRequest {
     private boolean cancelled;
     private HttpURLConnection connection;
@@ -19,7 +19,7 @@ final class LyricsReadRequest {
         if (cancelled) value.cancel(true);
     }
     synchronized boolean isCancelled() { return cancelled; }
-    synchronized void finished() { connection = null; future = null; }
+    synchronized void finished() { connection = null; }
     void cancel() {
         HttpURLConnection current;
         Future<?> pending;

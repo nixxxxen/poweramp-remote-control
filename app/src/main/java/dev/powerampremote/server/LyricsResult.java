@@ -63,8 +63,13 @@ final class LyricsResult {
     final String source;
     final List<Line> lines;
     final boolean synchronizedText;
+    private final boolean retryable;
 
     LyricsResult(long id, Status status, String source, List<Line> lines) {
+        this(id, status, source, lines, false);
+    }
+
+    private LyricsResult(long id, Status status, String source, List<Line> lines, boolean retryable) {
         if (lines.size() > MAX_LINES) throw new LrcParser.TooLargeException();
         int bytes = 0;
         for (Line line : lines) {
@@ -74,6 +79,7 @@ final class LyricsResult {
         }
         this.trackRealId = id;
         this.status = status;
+        this.retryable = retryable;
         this.source = source;
         this.lines = Collections.unmodifiableList(new ArrayList<>(lines));
         boolean timed = false;
@@ -85,11 +91,16 @@ final class LyricsResult {
         return new LyricsResult(id, status, null, Collections.emptyList());
     }
 
+    static LyricsResult timedOut(long id) {
+        return new LyricsResult(id, Status.READ_ERROR, null, Collections.emptyList(), true);
+    }
+
     String toJson() {
         try {
             JSONObject root = new JSONObject();
             root.put("trackRealId", trackRealId > 0 ? trackRealId : JSONObject.NULL);
             root.put("status", status.name().toLowerCase(java.util.Locale.ROOT));
+            if (retryable) root.put("retryable", true);
             root.put("source", source == null ? JSONObject.NULL : source);
             root.put("kind", status != Status.READY ? JSONObject.NULL
                     : synchronizedText ? "synced" : "plain");

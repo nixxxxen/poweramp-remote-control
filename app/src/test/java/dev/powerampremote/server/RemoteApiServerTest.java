@@ -695,7 +695,7 @@ public final class RemoteApiServerTest {
             assertTrue(initial.contains("\"title\":\"Network Track\""));
             long initialRevision = revision(initial);
 
-            stateStore.setShuffleMode(PowerampContract.ShuffleModes.SONGS, 6_000L);
+            stateStore.setShuffleMode(PowerampContract.ShuffleModes.SONGS);
 
             String changed = readTextFrame(socket.getInputStream());
             assertTrue(changed.contains("\"title\":\"Network Track\""));
@@ -895,7 +895,7 @@ public final class RemoteApiServerTest {
             assertTrue(readTextFrame(socket.getInputStream()).contains("Network Track"));
 
             clock.addAndGet(BrowserSessionStore.SESSION_TTL_MILLISECONDS);
-            stateStore.setShuffleMode(PowerampContract.ShuffleModes.SONGS, clock.get());
+            stateStore.setShuffleMode(PowerampContract.ShuffleModes.SONGS);
 
             assertEquals(-1, socket.getInputStream().read());
         }

@@ -67,6 +67,93 @@ public class LyricsRepositoryTest {
         } finally { release.countDown(); repository.close(); caller.shutdownNow(); }
     }
 
+    @Test public void oneCancelledWaiterDoesNotCancelAnotherReadOfTheSameAudio() throws Exception {
+        CountDownLatch reading = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicInteger reads = new AtomicInteger();
+        LibraryCancellation first = new LibraryCancellation();
+        java.util.concurrent.FutureTask<LyricsResult> a;
+        java.util.concurrent.FutureTask<LyricsResult> b;
+        try (LyricsRepository repository = new LyricsRepository((id, cancellation) -> {
+            reads.incrementAndGet();
+            reading.countDown();
+            try { release.await(); }
+            catch (InterruptedException exception) { Thread.currentThread().interrupt(); }
+            return fixture(id);
+        }, () -> 100L, event -> { }, 2_000L)) {
+            repository.trackChanged(41);
+            a = new java.util.concurrent.FutureTask<>(() -> repository.request(41, first));
+            new Thread(a).start();
+            assertTrue(reading.await(1, TimeUnit.SECONDS));
+            b = new java.util.concurrent.FutureTask<>(() -> repository.request(41, new LibraryCancellation()));
+            Thread other = new Thread(b);
+            other.start();
+            awaitResponse(other);
+            first.cancel();
+            assertEquals(LyricsResult.Status.CANCELLED, a.get(1, TimeUnit.SECONDS).status);
+            release.countDown();
+            assertEquals(LyricsResult.Status.READY, b.get(1, TimeUnit.SECONDS).status);
+            assertEquals(1, reads.get());
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test public void rapidTrackChangesRemoveTheObsoleteQueuedRead() throws Exception {
+        CountDownLatch reading = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        java.util.List<Long> reads = new java.util.concurrent.CopyOnWriteArrayList<>();
+        try (LyricsRepository repository = new LyricsRepository((id, cancellation) -> {
+            reads.add(id);
+            if (id == 41) {
+                reading.countDown();
+                while (release.getCount() > 0) {
+                    try { release.await(); }
+                    catch (InterruptedException ignored) {
+                        // Model a provider operation that has not returned yet after cancellation.
+                    }
+                }
+            }
+            return fixture(id);
+        }, () -> 100L, event -> { }, 2_000L)) {
+            repository.trackChanged(41);
+            var first = new java.util.concurrent.FutureTask<>(
+                    () -> repository.request(41, new LibraryCancellation()));
+            new Thread(first).start();
+            assertTrue(reading.await(1, TimeUnit.SECONDS));
+
+            repository.trackChanged(42);
+            var middle = new java.util.concurrent.FutureTask<>(
+                    () -> repository.request(42, new LibraryCancellation()));
+            Thread queued = new Thread(middle);
+            queued.start();
+            awaitResponse(queued);
+
+            repository.trackChanged(43);
+            var latest = new java.util.concurrent.FutureTask<>(
+                    () -> repository.request(43, new LibraryCancellation()));
+            Thread current = new Thread(latest);
+            current.start();
+            awaitResponse(current);
+
+            release.countDown();
+            assertEquals(LyricsResult.Status.READY, latest.get(1, TimeUnit.SECONDS).status);
+            assertNotEquals(LyricsResult.Status.READY, first.get(1, TimeUnit.SECONDS).status);
+            assertNotEquals(LyricsResult.Status.READY, middle.get(1, TimeUnit.SECONDS).status);
+            assertEquals(java.util.List.of(41L, 43L), reads);
+        } finally {
+            release.countDown();
+        }
+    }
+
+    private static void awaitResponse(Thread requester) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(1);
+        while (requester.getState() != Thread.State.TIMED_WAITING && System.nanoTime() < deadline) {
+            Thread.sleep(1L);
+        }
+        assertEquals(Thread.State.TIMED_WAITING, requester.getState());
+    }
+
     @Test public void timeoutCancelsAndClosesTheRead() {
         AtomicBoolean closed = new AtomicBoolean();
         LyricsRepository repository = new LyricsRepository((id, cancellation) -> {
@@ -77,7 +164,9 @@ public class LyricsRepositoryTest {
         }, () -> 0, event -> { }, 500);
         try {
             repository.trackChanged(41);
-            assertEquals(LyricsResult.Status.READ_ERROR, repository.request(41, new LibraryCancellation()).status);
+            LyricsResult result = repository.request(41, new LibraryCancellation());
+            assertEquals(LyricsResult.Status.READ_ERROR, result.status);
+            assertTrue(result.toJson().contains("\"retryable\":true"));
             assertTrue(closed.get());
         } finally { repository.close(); }
     }

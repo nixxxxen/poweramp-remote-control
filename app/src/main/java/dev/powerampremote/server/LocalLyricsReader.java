@@ -65,6 +65,8 @@ final class LocalLyricsReader {
         } catch (LyricsTextDecoder.EncodingException exception) {
             return LyricsResult.status(id, "sidecar".equals(stage)
                     ? LyricsResult.Status.ENCODING_REQUIRED : LyricsResult.Status.READ_ERROR);
+        } catch (LyricsReadBudget.DeadlineExceeded exception) {
+            return LyricsResult.timedOut(id);
         } catch (IOException | RuntimeException exception) {
             android.util.Log.i("LocalLyrics", "read stage=" + stage
                     + " failureClass=" + exception.getClass().getSimpleName()

@@ -1,7 +1,6 @@
 package dev.powerampremote.phone
 
 import android.animation.ValueAnimator
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -65,9 +64,7 @@ internal fun LyricsScreen(player: PlayerModel, connection: ConnectionUi, active:
                 actionLabel = R.string.library_retry.takeIf { retry }, onAction = player::retryLyrics)
         } else {
             val current = remember(player, result) {
-                derivedStateOf {
-                    if (player.lyricsPositionKnown) result.lineAt(player.position) else -1
-                }
+                derivedStateOf { result.lineAt(player.lyricsPosition) }
             }
             val scrolling = remember(reading, result.synced) {
                 object : NestedScrollConnection {
@@ -81,23 +78,28 @@ internal fun LyricsScreen(player: PlayerModel, connection: ConnectionUi, active:
             }
             if (active && result.synced) {
                 LaunchedEffect(reading, result) {
-                    var first = true
-                    snapshotFlow { if (reading.following) current.value.coerceAtLeast(0) else null }
-                        .collectLatest { line ->
-                            if (line != null) {
-                                val ahead = -reading.list.layoutInfo.viewportSize.height / 5
-                                val nearby = kotlin.math.abs(reading.list.firstVisibleItemIndex - line) <= 8
-                                if (first || !nearby || !ValueAnimator.areAnimatorsEnabled()) {
-                                    reading.list.scrollToItem(line, ahead)
-                                } else {
-                                    reading.list.animateScrollToItem(line, ahead)
-                                }
-                            }
-                            first = false
+                    var lastAnchor: PlaybackUiSnapshot? = null
+                    var returningToFollow = true
+                    snapshotFlow {
+                        if (reading.following) current.value.coerceAtLeast(0) to player.confirmedPlayback else null
+                    }.collectLatest { target ->
+                        if (target == null) {
+                            returningToFollow = true
+                            return@collectLatest
                         }
+                        val (line, anchor) = target
+                        val ahead = -reading.list.layoutInfo.viewportSize.height / 5
+                        val nearby = kotlin.math.abs(reading.list.firstVisibleItemIndex - line) <= 8
+                        val snap = returningToFollow || lastAnchor !== anchor ||
+                            !nearby || !ValueAnimator.areAnimatorsEnabled()
+                        lastAnchor = anchor
+                        returningToFollow = false
+                        if (snap) reading.list.scrollToItem(line, ahead)
+                        else reading.list.animateScrollToItem(line, ahead)
+                    }
                 }
             }
-            val accent = Color(LyricsColors.active(player.palette))
+            val accent = MaterialTheme.colorScheme.primary
             val seekLabel = stringResource(R.string.lyrics_seek_description)
             val canSeek = active && connection.connected && player.controls.available &&
                 player.controls.duration > 0
@@ -116,7 +118,7 @@ internal fun LyricsScreen(player: PlayerModel, connection: ConnectionUi, active:
                         row.time <= player.controls.duration * 1000L
                     val nextTime = result.lines.getOrNull(index + 1)?.time ?: Long.MAX_VALUE
                     LyricsRow(
-                        row, result.synced, phase, accent, nextTime, { player.position },
+                        row, result.synced, phase, accent, nextTime, { player.lyricsPosition },
                         modifier = if (seekable) Modifier.clickable(role = Role.Button, onClickLabel = seekLabel) {
                             player.seekLyric(identity, row.time)
                         } else Modifier
@@ -153,12 +155,12 @@ private fun LyricsRow(
 ) {
     val active = timed && phase == 0
     val karaoke = active && row.segments.isNotEmpty()
-    val base = animateColorAsState(when {
+    val base = when {
         active && !karaoke -> accent
         active -> Color(0xffaeb6c4)
         timed && phase < 0 -> Color(0xff959eaf)
         else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }, label = "lyric color")
+    }
     val scale = animateFloatAsState(if (!timed || active) 1f else .86f, PhoneMotion.control(),
         label = "lyric emphasis")
     Column(
@@ -188,7 +190,7 @@ private fun LyricsRow(
                 val fraction = if (segment == null) 0f else row.segmentProgress(index,
                     ms, nextTime, ValueAnimator.areAnimatorsEnabled())
                 drawIntoCanvas {
-                    layout.draw(it.nativeCanvas, base.value.toArgb(), accent.toArgb(), segment, fraction)
+                    layout.draw(it.nativeCanvas, base.toArgb(), accent.toArgb(), segment, fraction)
                 }
             }
         }

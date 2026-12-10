@@ -10,6 +10,10 @@ import java.util.function.LongSupplier;
 /** Counts actual metadata reads, not audio bytes skipped by a seek; no whole-file copy or map. */
 final class LyricsReadBudget {
     static final int MAX_METADATA_BYTES = 4 * 1024 * 1024;
+
+    static final class DeadlineExceeded extends IOException {
+        DeadlineExceeded() { super("Lyrics read deadline reached"); }
+    }
     private final LibraryCancellation cancellation;
     private final LongSupplier clock;
     private final long deadline;
@@ -23,8 +27,10 @@ final class LyricsReadBudget {
     }
 
     void check() throws IOException {
-        if (cancellation.isCancelled() || Thread.currentThread().isInterrupted()
-                || clock.getAsLong() >= deadline) throw new IOException("Lyrics read cancelled");
+        if (cancellation.isCancelled() || Thread.currentThread().isInterrupted()) {
+            throw new IOException("Lyrics read cancelled");
+        }
+        if (clock.getAsLong() >= deadline) throw new DeadlineExceeded();
         if (++operations > 65_536) throw new LrcParser.TooLargeException();
     }
 

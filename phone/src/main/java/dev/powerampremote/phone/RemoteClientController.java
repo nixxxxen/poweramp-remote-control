@@ -165,25 +165,35 @@ final class RemoteClientController implements NsdDiscoveryClient.Listener,
     private final LyricsRuntimeState lyricsState = new LyricsRuntimeState();
     private RemoteState lyricsTrack;
     private LyricsReadRequest lyricsReadRequest;
+    private Runnable lyricsRecovery;
     private final java.util.concurrent.ThreadPoolExecutor lyricsExecutor =
             new java.util.concurrent.ThreadPoolExecutor(1, 1, 0, java.util.concurrent.TimeUnit.SECONDS,
                     new java.util.concurrent.ArrayBlockingQueue<>(1), runnable -> {
                         Thread thread = new Thread(runnable, "remote-current-lyrics");
-                        thread.setDaemon(true); return thread;
+                        thread.setDaemon(true);
+                        return thread;
                     });
 
     RemoteLyrics lyricsSnapshot() { return lyricsState.snapshot(); }
     String lyricsServerId() { return lyricsState.server(); }
 
     void retryLyrics() {
+        if (lyricsState.isLoading()) return;
+        cancelLyricsWork();
         if (!active || !connected) {
-            cancelLyricsWork(); lyricsState.disconnected();
-            listener.onLyricsChanged(lyricsState.server(), lyricsState.snapshot()); return;
+            lyricsState.disconnected();
+            publishLyrics();
+            return;
         }
-        cancelLyricsWork(); lyricsState.retry(); updateCurrentLyrics(lyricsTrack);
+        lyricsState.retry();
+        updateCurrentLyrics(lyricsTrack);
     }
 
     private void cancelLyricsWork() {
+        if (lyricsRecovery != null) {
+            mainHandler.removeCallbacks(lyricsRecovery);
+            lyricsRecovery = null;
+        }
         if (lyricsReadRequest != null) lyricsReadRequest.cancel();
         lyricsReadRequest = null;
         lyricsExecutor.purge();
@@ -193,41 +203,74 @@ final class RemoteClientController implements NsdDiscoveryClient.Listener,
         lyricsTrack = state;
         String server = credentials == null ? null : credentials.serverId;
         long realId = state == null || !state.hasTrack || state.trackRealId == null ? 0 : state.trackRealId;
-        if (lyricsState.select(server, realId, state == null ? null : state.lyricsAccessVersion,
-                SystemClock.elapsedRealtime())) cancelLyricsWork();
+        boolean newSelection = lyricsState.select(server, realId,
+                state == null ? null : state.lyricsAccessVersion, SystemClock.elapsedRealtime());
+        if (newSelection) cancelLyricsWork();
         if (!active || !connected || credentials == null || endpoint == null || !lyricsState.needsRequest()) {
-            listener.onLyricsChanged(lyricsState.server(), lyricsState.snapshot());
+            if (newSelection) publishLyrics();
             return;
         }
+
         long requestId = lyricsState.begin();
-        listener.onLyricsChanged(lyricsState.server(), lyricsState.snapshot());
-        LyricsReadRequest request = new LyricsReadRequest(); lyricsReadRequest = request;
+        publishLyrics();
+        LyricsReadRequest request = new LyricsReadRequest();
+        lyricsReadRequest = request;
         PairingCredentials currentCredentials = credentials;
         DiscoveredServer currentEndpoint = endpoint;
         int generation = connectionGeneration;
         try {
             request.queued(lyricsExecutor.submit(() -> {
-                RemoteLyrics result;
-                try {
-                    result = apiClient.getLyrics(currentEndpoint, currentCredentials.token, realId, request);
-                } catch (RemoteApiClient.HttpStatusException exception) {
-                    result = RemoteLyrics.status(realId, exception.statusCode == 401 ? "auth_required" : "read_error");
-                } catch (IOException | RuntimeException exception) {
-                    result = RemoteLyrics.status(realId, "read_error");
-                }
-                RemoteLyrics delivered = result;
-                mainHandler.post(() -> {
-                    if (active && !request.isCancelled() && generation == connectionGeneration
-                            && lyricsState.complete(requestId, delivered, SystemClock.elapsedRealtime())) {
-                        if (lyricsReadRequest == request) lyricsReadRequest = null;
-                        listener.onLyricsChanged(lyricsState.server(), lyricsState.snapshot());
-                    }
-                });
+                RemoteLyrics result = readLyrics(realId, currentEndpoint, currentCredentials, request);
+                mainHandler.post(() -> finishLyricsRead(request, requestId, generation, result));
             }));
         } catch (RejectedExecutionException exception) {
-            lyricsState.complete(requestId, RemoteLyrics.status(realId, "read_error"), SystemClock.elapsedRealtime());
-            listener.onLyricsChanged(lyricsState.server(), lyricsState.snapshot());
+            finishLyricsRead(request, requestId, generation,
+                    RemoteLyrics.status(realId, "provider_unavailable"));
         }
+    }
+
+    private RemoteLyrics readLyrics(long realId, DiscoveredServer server, PairingCredentials pairing,
+                                    LyricsReadRequest request) {
+        try {
+            return apiClient.getLyrics(server, pairing.token, realId, request);
+        } catch (RemoteApiClient.HttpStatusException exception) {
+            return switch (exception.statusCode) {
+                case java.net.HttpURLConnection.HTTP_UNAUTHORIZED -> RemoteLyrics.status(realId, "auth_required");
+                case java.net.HttpURLConnection.HTTP_CLIENT_TIMEOUT, java.net.HttpURLConnection.HTTP_BAD_GATEWAY,
+                        java.net.HttpURLConnection.HTTP_UNAVAILABLE, java.net.HttpURLConnection.HTTP_GATEWAY_TIMEOUT ->
+                        RemoteLyrics.retryableReadError(realId);
+                default -> RemoteLyrics.status(realId, "read_error");
+            };
+        } catch (java.net.SocketException | java.io.InterruptedIOException | java.io.EOFException exception) {
+            return RemoteLyrics.retryableReadError(realId);
+        } catch (IOException | RuntimeException exception) {
+            return RemoteLyrics.status(realId, "read_error");
+        }
+    }
+
+    private void finishLyricsRead(LyricsReadRequest request, long requestId, int generation, RemoteLyrics result) {
+        if (!active || !connected || request != lyricsReadRequest || request.isCancelled()
+                || generation != connectionGeneration) return;
+        lyricsReadRequest = null;
+        if (!lyricsState.complete(requestId, result, SystemClock.elapsedRealtime())) return;
+        long delay = lyricsState.recoveryDelayMilliseconds(requestId);
+        if (delay < 0L) {
+            publishLyrics();
+            return;
+        }
+        Log.d(TAG, "Lyrics recovery trackRealId=" + result.realId + " generation=" + requestId
+                + " status=" + result.status + " delayMs=" + delay);
+        lyricsRecovery = () -> {
+            lyricsRecovery = null;
+            if (active && connected && generation == connectionGeneration && lyricsState.allowRecovery(requestId)) {
+                updateCurrentLyrics(lyricsTrack);
+            }
+        };
+        mainHandler.postDelayed(lyricsRecovery, delay);
+    }
+
+    private void publishLyrics() {
+        listener.onLyricsChanged(lyricsState.server(), lyricsState.snapshot());
     }
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -1697,8 +1740,8 @@ final class RemoteClientController implements NsdDiscoveryClient.Listener,
         if (!socketAttempts.confirmed(attemptId) || !connected
                 || state.revision <= connectionLastRevision) return;
         connectionLastRevision = state.revision;
-        updateCurrentLyrics(state);
         listener.onStateChanged(state, receivedRealtimeMilliseconds);
+        updateCurrentLyrics(state);
         requestArtwork(state);
     }
 
