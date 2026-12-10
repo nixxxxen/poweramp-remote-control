@@ -16,6 +16,38 @@ SHA-256 digests match the verified local bundle below. Phone includes the connec
 Server is the exact previously published `0.11.0` binary. Earlier Library/Queue signed validation
 is retained separately as historical evidence.
 
+## Gesture checkpoint and five follow-up issues (2026-12-11)
+
+Gesture/reading implementation is preserved in `f4e3d68` (`feat(phone): add player gestures and
+lyric reading controls`) on `codex/phone-ui-redesign`. The maintainer explicitly considers all
+requirements of the preceding interaction task working except the five issues below. This
+confirms the requested ordinary behavior, not an additional all-device/API-level test matrix.
+
+Confirmed outside those exceptions: lyrics swipe-up and explicit toggle; top-region lyrics
+dismissal without stealing central scrolling; simplified Player header with status retained on
+browse/settings screens; one-line metadata ping-pong; three-second idle return and floating action;
+existing mini-player track commands; and the prior timing, colors and stable lyric loading.
+
+Open issues — numbering follows the maintainer's report; **not fixed by this documentation task**:
+
+5. [ ] On a paused track, collapse and re-expand the player three times: the third expansion can
+   show lyrics without the expected inactive-row blur. Earlier cycles may look correct. Investigate
+   layer/effect, viewport, following and exposure restoration without requiring playback ticks.
+6. [ ] Manual Current line and automatic three-second return snap rather than animate. Both must
+   scroll naturally from the existing offset in either direction, without delaying musical timing.
+7. [ ] Artwork-mode downward dismissal currently requires the small top strip. Allow downward
+   collapse from the cover too; keep lyrics dismissal top-only and central lyrics scroll-only.
+8. [ ] Current line is visually too large. Reduce the opaque pill's padding/visual dimensions,
+   not the text size, while preserving the accessible touch target and floating layout.
+9. [ ] Mini-player swipe commands work, but the title does not follow the finger. Translate the
+   current title during the drag; an insufficient/cancelled swipe returns it without a command.
+   A committed swipe keeps direction-consistent transition to confirmed metadata.
+
+Only a fix prompt is requested after clarification: no production-code fixes, new Gradle run,
+device actions or APK rebuild were performed in this task. `git diff --check` passes. Verification
+counts and APK artifacts in the 2026-12-10 implementation record below remain historical evidence.
+Versions stay Server `0.11.0`/14, Phone `0.8.0`/17 and API `v1`; no merge, release or push.
+
 ## Maintainer checkpoint (2026-12-10)
 
 Current fixes are committed as `9b80a15` (`fix(lyrics): preserve timing and recover reads with
@@ -40,7 +72,7 @@ Checkpoint control on 2026-12-10:
 
 ## Player gestures and reading — unreleased (2026-12-10)
 
-The Phone presentation work is based on `6a3b99d` on `codex/phone-ui-redesign`.
+The Phone presentation work is committed as `f4e3d68`, based on `6a3b99d` on `codex/phone-ui-redesign`.
 The shared cover accepts swipe up for lyrics. A top-strip swipe down closes the layer at
 touch-down, while central lyrics remain scrollable even at the start of the list. The explicit
 controls and system Back remain available. Horizontal dock swipes use the existing remote track
@@ -78,10 +110,10 @@ See [docs/compose-ui.md](docs/compose-ui.md#player-gestures-and-reading--2026-12
   (14,433,962 bytes). SHA-256 `63cf9f8a577a03f3376ece5d9cd77acb8655a2b9513fe7acb0b9af999d7e7198`.
   Its package, version and signer allow in-place installation with existing application data.
 
-ADB listed zero devices and the local SDK has no emulator. In-place installation, real pointer
-dispatch and targets, rapid reversal, scroll/fling timing, visual blur/fallback, large fonts,
-RTL, reduced motion and the paired Library/Search → Player → Lyrics/Queue → Back path remain
-open on hardware. This is an unreleased implementation checkpoint.
+ADB listed zero devices and the local SDK had no emulator during that implementation audit.
+The maintainer subsequently confirmed the preceding task's behavior except the five reported
+issues above. Broader device/API-level coverage remains separate; no new agent-run hardware
+checks are claimed. This is an unreleased implementation checkpoint.
 
 ## Compose lyrics timing, contrast and read recovery — unreleased (2026-12-05)
 

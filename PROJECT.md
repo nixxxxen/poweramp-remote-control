@@ -38,6 +38,14 @@ Lyrics and full-player dismissal use the layer at touch-down. Browse screens ret
 connection status and Player devices access. Overflowing player metadata travels between both
 ends of the measured line, with no wrap and the full accessibility label.
 
+The gesture/reading checkpoint is `f4e3d68`. On 2026-12-11 the maintainer marked the preceding
+interaction requirements working except five UI issues: missing blur on the third paused
+collapse/expand cycle, snapping rather than animated follow return, artwork dismissal limited to
+the top strip, an oversized Current line pill, and no finger-following mini-player title motion.
+These are pending fixes, not changes made by the checkpoint/documentation task. Detailed scope
+and confirmation boundaries are in STATUS.md, ROADMAP.md and docs/compose-ui.md. Preserve all
+other confirmed behavior; the reported issues do not authorize a runtime or timing-model rewrite.
+
 ### Server (`:app`)
 
 The Server runs on the Poweramp device. One started-and-bound `RemotePlaybackService` owns:

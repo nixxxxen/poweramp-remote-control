@@ -156,7 +156,9 @@ Phone and Server retain their published version numbers. The Compose branch is u
 
 ### Player gestures and reading — implemented on the redesign branch
 
-The 2026-12-10 changes reuse the existing timing, contrast, prefetch/recovery and cached text.
+The 2026-12-10 changes are committed as `f4e3d68` and reuse the existing timing, contrast,
+prefetch/recovery and cached text. On 2026-12-11 the maintainer confirmed the preceding task's
+requirements other than the five follow-up issues listed below.
 
 - [x] Open lyrics with an upward swipe on the expanded cover or the artwork/text button. A downward
   swipe from the top strip hides lyrics or collapses the player according to the starting layer.
@@ -172,9 +174,25 @@ The 2026-12-10 changes reuse the existing timing, contrast, prefetch/recovery an
 - [x] Route physical left/right mini-player swipes to Next/Previous, including on the shared
   cover. Lock the gesture axis, consume recognized movement through release, and retain ordinary
   taps and Play/Pause. Block gestures under Queue, dialogs and secondary screens.
-- [ ] On a paired device, check the top/central boundary, full track cover and mini-player hit
-  targets, transitions and cancellations, sliders and row taps, fling/idle follow, rapid reversals,
-  large text/RTL, reduced motion and the API 26–30 fallback. See [STATUS.md](STATUS.md).
+- [x] Maintainer confirmation of the preceding task's requested behavior outside the five reported
+  exceptions. This is not a new all-OEM/API-level matrix. See [STATUS.md](STATUS.md).
+
+### Gesture/reading follow-up — five reported UI issues (2026-12-11)
+
+Fixes are pending, not implemented in the checkpoint/documentation task. Preserve every other
+behavior the maintainer marked working and the existing shared playback anchor/read cache.
+
+- [ ] Restore inactive lyric blur reliably through repeated paused collapse/expand, including the
+  reported third opening. Do not mask the issue with a playback tick or forced musical clock.
+- [ ] Animate Current line and three-second idle return from the actual manually scrolled viewport,
+  in either direction. Keep authoritative row/word timing independent of viewport animation.
+- [ ] Permit downward collapse from the artwork as well as the top strip. Keep lyrics top-only
+  dismissal, central scrolling, upward lyrics opening and horizontal artwork navigation intact.
+- [ ] Make the floating Current line pill visually smaller without reducing its label size or
+  accessible touch target and without restoring a full-width opaque footer.
+- [ ] Make mini-player title motion follow the finger during horizontal drag. Cancelled/short
+  gestures return it without navigation; committed gestures send exactly one existing command and
+  transition directionally to confirmed metadata. Keep dock tap, Play/Pause and metadata marquee.
 
 ### Exact Album and Artist from the current track — separate capability
 

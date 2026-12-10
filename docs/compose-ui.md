@@ -5,6 +5,26 @@ the enhanced-lyrics checkpoint `72c18d5` and first Compose slice `2f25a89`. The 
 application ID, private preferences, request formats, services and release version numbers are
 retained.
 
+## Maintainer follow-up — 2026-12-11
+
+The gesture/reading implementation is preserved as `f4e3d68`. The maintainer explicitly marked
+all preceding interaction requirements working except the following issues; this is not a new
+all-device matrix. Only a follow-up prompt is requested, not implementation in this task.
+
+| Report | Current behavior | Requested correction |
+| --- | --- | --- |
+| 5 | Inactive-row blur can disappear on the third collapse/re-expand while paused. | Reproduce repeated openings with no playback ticks and fix effect/focus/viewport restoration; keep active/manual/plain text sharp. |
+| 6 | Button/idle follow return snaps because the current scroll branch forces an immediate return. | Animate from the actual viewport in either direction; preserve immediate authoritative timing and appropriate initialization/seek handling. |
+| 7 | Downward artwork dismissal is accepted only from the top strip. | Also accept it on the cover, without broadening lyrics dismissal into the central scroll region or breaking other axes. |
+| 8 | Current line pill has excessive visual size. | Reduce padding/visual footprint, not font size or accessibility; keep a compact floating opaque pill. |
+| 9 | Mini swipes dispatch navigation but supply no drag offset to the title. | Move current title with the finger, restore on cancellation, and complete directionally with confirmed metadata after one command. |
+
+Do not treat suspected RenderEffect/layer reuse as a confirmed cause without evidence. A redraw
+loop or simulated playback advance is not a fix. For mini-player motion, keep metadata marquee
+independent, clip to the text region, preserve Play/Pause/tap hit testing and reject stale responses.
+Tests/builds already listed below describe the implementation checkpoint; this documentation-only
+handoff does not rerun them or claim a verified visual fix.
+
 ## Player gestures and reading — 2026-12-10
 
 `9b80a15` fixes anchor rounding, separates lyric timing from slider presentation, establishes
@@ -45,7 +65,8 @@ falloff with the same scale and color emphasis.
 
 JVM checks cover gesture-region ownership, command and click arbitration, reversible progress,
 idle-return cancellation, metadata overflow and direction, focus and the existing timing anchor.
-On-device hit testing, appearance and motion remain open. See [STATUS.md](../STATUS.md).
+The maintainer subsequently confirmed the requested behavior outside the five follow-up issues
+above; broader device coverage remains separate. See [STATUS.md](../STATUS.md).
 
 ## Interface
 
