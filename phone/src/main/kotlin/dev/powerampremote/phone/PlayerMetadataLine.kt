@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainWidth
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 internal object MetadataScroll {
@@ -54,7 +55,8 @@ internal fun PlayerMetadataLine(
     color: Color,
     visible: Boolean,
     motionEnabled: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    marqueePaused: Boolean = false
 ) {
     val line = remember(text) { text.replace(MetadataScroll.lineBreaks, " ") }
     val semanticText = remember(line) { AnnotatedString(line) }
@@ -67,18 +69,21 @@ internal fun PlayerMetadataLine(
 
     var overflow by remember(line) { mutableIntStateOf(0) }
     var distance by remember(line) { mutableFloatStateOf(0f) }
+    var towardEnd by remember(line) { mutableStateOf(true) }
     var rtl by remember(line) { mutableStateOf(false) }
     val duration = MetadataScroll.durationMs(overflow, LocalDensity.current.density, visible, motionEnabled)
-    LaunchedEffect(line, overflow, duration) {
-        if (duration == 0) return@LaunchedEffect
-        distance = 0f
+    LaunchedEffect(line, overflow, duration, marqueePaused) {
+        if (duration == 0 || marqueePaused) return@LaunchedEffect
         val end = overflow.toFloat()
-        val motion = tween<Float>(duration, easing = LinearEasing)
         while (isActive) {
             delay(MetadataScroll.PAUSE_MS)
-            animate(0f, end, animationSpec = motion) { value, _ -> distance = value }
-            delay(MetadataScroll.PAUSE_MS)
-            animate(end, 0f, animationSpec = motion) { value, _ -> distance = value }
+            val start = distance.coerceIn(0f, end)
+            val target = if (towardEnd) end else 0f
+            val remaining = (duration * abs(target - start) / end).roundToInt()
+            animate(start, target, animationSpec = tween(remaining, easing = LinearEasing)) { value, _ ->
+                distance = value
+            }
+            towardEnd = !towardEnd
         }
     }
     Layout(

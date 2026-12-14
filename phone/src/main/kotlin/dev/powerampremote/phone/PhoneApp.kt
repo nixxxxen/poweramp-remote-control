@@ -361,6 +361,7 @@ private fun MiniDock(
     val title = if (metadata != null) metadata.title?.takeIf(String::isNotBlank)
         ?: stringResource(R.string.unknown_title) else stringResource(R.string.waiting_title)
     val artist = metadata?.artist?.takeIf(String::isNotBlank)
+    val subtitle = if (connection.connected) artist else stringResource(R.string.connection_indicator_disconnected)
     val description = stringResource(R.string.mini_player_open_description)
     val tint = MaterialTheme.colorScheme.primary
     Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)) {
@@ -376,16 +377,12 @@ private fun MiniDock(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(Modifier.size(48.dp).onGloballyPositioned { geometry.miniCover = it.sceneRect() })
-                Column(
+                MiniMetadata(
+                    player.trackIdentity, title, subtitle, player.miniMetadataMotion, active,
+                    connection.connected, motionEnabled,
                     Modifier.weight(1f).padding(horizontal = 12.dp)
                         .graphicsLayer { alpha = (1f - 3.2f * expansion.value).coerceIn(0f, 1f) }
-                ) {
-                    PlayerMetadataLine(title, MaterialTheme.typography.titleMedium,
-                        MaterialTheme.colorScheme.onSurface, active, motionEnabled)
-                    val subtitle = if (connection.connected) artist else stringResource(R.string.connection_indicator_disconnected)
-                    if (subtitle != null) PlayerMetadataLine(subtitle, MaterialTheme.typography.bodyMedium,
-                        MaterialTheme.colorScheme.onSurfaceVariant, active && connection.connected, motionEnabled)
-                }
+                )
             }
             Box(Modifier.padding(end = 4.dp)
                 .graphicsLayer { alpha = (1f - 3.2f * expansion.value).coerceIn(0f, 1f) }) {

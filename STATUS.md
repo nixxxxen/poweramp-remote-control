@@ -16,37 +16,61 @@ SHA-256 digests match the verified local bundle below. Phone includes the connec
 Server is the exact previously published `0.11.0` binary. Earlier Library/Queue signed validation
 is retained separately as historical evidence.
 
-## Gesture checkpoint and five follow-up issues (2026-12-11)
+## Gesture and lyrics corrections — unreleased (2026-12-11)
 
-Gesture/reading implementation is preserved in `f4e3d68` (`feat(phone): add player gestures and
-lyric reading controls`) on `codex/phone-ui-redesign`. The maintainer explicitly considers all
-requirements of the preceding interaction task working except the five issues below. This
-confirms the requested ordinary behavior, not an additional all-device/API-level test matrix.
+The Phone-only follow-up is based on `ac61290` on `codex/phone-ui-redesign`. The maintainer confirmed
+the behavior of `f4e3d68` outside the five cases listed here.
 
-Confirmed outside those exceptions: lyrics swipe-up and explicit toggle; top-region lyrics
-dismissal without stealing central scrolling; simplified Player header with status retained on
-browse/settings screens; one-line metadata ping-pong; three-second idle return and floating action;
-existing mini-player track commands; and the prior timing, colors and stable lyric loading.
+5. **Paused blur after reopening.** Following is retained by the reading state. Manual mode
+   independently keeps rows sharp and displays Current line. Previously the positioning effect
+   could sample a retained layout from the previous opening, and blur was applied inside the
+   reusable transform layer. The new list waits for its measured viewport and each drawn row
+   owns its blur layer in the draw cache. The existing effect levels, active-row sharpness and
+   old-Android fallback remain. Inspection of pinned Compose 1.9.4 shows that the reusable
+   layer wrapper recreates its underlying graphics layer and resets the mutation flags. Native
+   layer reuse as the cause of the reported failure remains unconfirmed.
+6. **Return to Current line.** The previous return flag forced a snap, as did a distant target.
+   The button and 3,000 ms idle timer now request the same directional pixel scroll. It travels
+   through intermediate rows from the live viewport, can be interrupted by new manual input
+   and tracks the latest confirmed line during travel. Initialization, new text, confirmed anchor
+   changes in ordinary following, and reduced motion retain immediate positioning.
+7. **Collapse from artwork.** Artwork now accepts downward collapse through the same gesture
+   owner as the top strip. Lyrics remain top-only for dismissal, with central scrolling intact.
+8. **Current line chip.** The filled, floating label uses narrower padding inside a Material
+   Surface. The font and 48 dp accessible target are retained.
+9. **Mini title drag.** The mini branch now supplies a live horizontal offset to the clipped
+   title/artist block, with marquee paused in place. Cancellation settles the offset without a
+   command. Release still dispatches one existing command. Only matching confirmed track
+   identity and the latest navigation generation can drive a directional title handoff.
+   An external change, failure, disconnect or command expiry clears obsolete motion.
 
-Open issues — numbering follows the maintainer's report; **not fixed by this documentation task**:
+### Verification
 
-5. [ ] On a paused track, collapse and re-expand the player three times: the third expansion can
-   show lyrics without the expected inactive-row blur. Earlier cycles may look correct. Investigate
-   layer/effect, viewport, following and exposure restoration without requiring playback ticks.
-6. [ ] Manual Current line and automatic three-second return snap rather than animate. Both must
-   scroll naturally from the existing offset in either direction, without delaying musical timing.
-7. [ ] Artwork-mode downward dismissal currently requires the small top strip. Allow downward
-   collapse from the cover too; keep lyrics dismissal top-only and central lyrics scroll-only.
-8. [ ] Current line is visually too large. Reduce the opaque pill's padding/visual dimensions,
-   not the text size, while preserving the accessible touch target and floating layout.
-9. [ ] Mini-player swipe commands work, but the title does not follow the finger. Translate the
-   current title during the drag; an insufficient/cancelled swipe returns it without a command.
-   A committed swipe keeps direction-consistent transition to confirmed metadata.
+- One clean pinned-wrapper debug run with JDK 21 and Android SDK 36 ran both modules' unit
+  suites, lint and debug packaging in 13 s. All 107 tasks executed. Server passed **179/179**
+  tests in 33 suites. Phone passed **286/286** tests in 57 suites. Zero failures, errors or
+  skips. Both lint reports contain zero issues.
+- Focused JVM checks exercise six viewport attachments with the same paused lyric index,
+  manual-reading focus, explicit and idle return, cancellation, continuous travel across 142
+  variable-height rows in both directions, gesture regions, live mini offset, one-command and
+  click-suppression policy, same-title/different-identity confirmation and stale generations.
+  Existing playback-anchor, karaoke, Poweramp and Web UI regressions passed.
+- Build Tools 36.0.0 verified both APKs against their previous debug manifests and permissions,
+  including the same application IDs and foreground service types. APK v2 signatures,
+  permanent signer equality with prior debug and published APKs, and 16 KiB ZIP alignment passed.
+  Server remains `0.11.0` / code 14 and its debug APK is byte-identical to the previous verification
+  artifact. Phone remains `0.8.0` / code 17. Both retain min SDK 26 and compile/target 36.
+- Phone debug APK for in-place update with the previous signer is
+  `outputs/compose-player-ui-fixes/phone-debug.apk` (13,669,626 bytes).
+  SHA-256 `551b6d773a59f24b360854393412738927f229a9a819aff48838921b815431f2`.
 
-Only a fix prompt is requested after clarification: no production-code fixes, new Gradle run,
-device actions or APK rebuild were performed in this task. `git diff --check` passes. Verification
-counts and APK artifacts in the 2026-12-10 implementation record below remain historical evidence.
-Versions stay Server `0.11.0`/14, Phone `0.8.0`/17 and API `v1`; no merge, release or push.
+### Device verification
+
+ADB listed zero devices and the local SDK has no emulator. Actual blur on the third and later
+paused openings, GPU output on different Android versions, the in-place install, scroll motion,
+touch targets and fast swipe/metadata handoffs remain open on hardware. JVM viewport tests
+confirm focus input and lifecycle behavior without playback frames, while drawing requires an
+Android device. The changes are in the working tree.
 
 ## Maintainer checkpoint (2026-12-10)
 

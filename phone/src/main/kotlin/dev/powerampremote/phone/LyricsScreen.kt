@@ -19,19 +19,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -48,12 +50,14 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -63,7 +67,16 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+
+private data class LyricsScrollTarget(
+    val line: Int?,
+    val anchor: PlaybackUiSnapshot?,
+    val request: Int?,
+    val height: Int
+)
 
 @Composable
 internal fun LyricsScreen(
@@ -96,30 +109,71 @@ internal fun LyricsScreen(
                     }
                 }
             }
-            val currentMotion by rememberUpdatedState(motionEnabled)
+            var measuredHeight by remember(reading) { mutableIntStateOf(0) }
             if (active && result.synced) {
                 LyricsIdleReturn(model, reading, result)
             }
             if (exposed && result.synced) {
-                LaunchedEffect(reading, result) {
-                    var lastAnchor: PlaybackUiSnapshot? = null
-                    var returningToFollow = true
-                    snapshotFlow {
-                        if (reading.follow.following) current.value.coerceAtLeast(0) to player.confirmedPlayback else null
-                    }.collectLatest { target ->
-                        if (target == null) {
-                            returningToFollow = true
-                            return@collectLatest
+                LaunchedEffect(reading, result, motionEnabled) {
+                    var previous: LyricsScrollTarget? = null
+                    try {
+                        snapshotFlow {
+                            val request = reading.follow.returnRequest
+                            if (reading.follow.following && measuredHeight > 0) {
+                                LyricsScrollTarget(
+                                    if (request == null) current.value.coerceAtLeast(0) else null,
+                                    if (request == null) player.confirmedPlayback else null,
+                                    request, measuredHeight
+                                )
+                            } else null
+                        }.collectLatest { target ->
+                            if (target == null) return@collectLatest
+                            val anchorChanged = previous?.anchor !== target.anchor
+                            val needsPositioning = previous?.height != target.height || anchorChanged
+                            previous = target
+                            val line = target.line ?: current.value.coerceAtLeast(0)
+                            val focusPosition = target.height / 5
+                            val distance = reading.list.layoutInfo.distanceToLyric(line, focusPosition)
+                            if (!needsPositioning && target.request == null && distance != null &&
+                                (distance == 0f || (distance > 0f && !reading.list.canScrollForward) ||
+                                    (distance < 0f && !reading.list.canScrollBackward))
+                            ) return@collectLatest
+                            val nearby = kotlin.math.abs(reading.list.firstVisibleItemIndex - line) <= 8
+                            when (lyricsScroll(motionEnabled, target.request != null, needsPositioning, nearby)) {
+                                LyricsScroll.POSITION -> reading.list.scrollToItem(line, -focusPosition)
+                                LyricsScroll.FOLLOW -> {
+                                    if (reading.list.layoutInfo.distanceToLyric(line, focusPosition) != 0f) {
+                                        reading.list.animateScrollToItem(line, -focusPosition)
+                                    }
+                                }
+                                LyricsScroll.RETURN -> {
+                                    // A user-priority scroll can cancel the child without
+                                    // leaving an obsolete return request in the collector.
+                                    val completed = coroutineScope {
+                                        val scroll = launch {
+                                            reading.list.scrollToCurrentLyric(focusPosition) {
+                                                current.value.coerceAtLeast(0)
+                                            }
+                                        }
+                                        scroll.join()
+                                        !scroll.isCancelled
+                                    }
+                                    if (!completed && reading.follow.returnRequest == target.request) {
+                                        reading.follow.manualScroll()
+                                        return@collectLatest
+                                    }
+                                }
+                            }
+                            target.request?.let {
+                                previous = LyricsScrollTarget(
+                                    current.value.coerceAtLeast(0), player.confirmedPlayback,
+                                    null, target.height
+                                )
+                                reading.follow.finishReturn(it)
+                            }
                         }
-                        val (line, anchor) = target
-                        val ahead = -reading.list.layoutInfo.viewportSize.height / 5
-                        val nearby = kotlin.math.abs(reading.list.firstVisibleItemIndex - line) <= 8
-                        val snap = returningToFollow || lastAnchor !== anchor ||
-                            !nearby || !currentMotion
-                        lastAnchor = anchor
-                        returningToFollow = false
-                        if (snap) reading.list.scrollToItem(line, ahead)
-                        else reading.list.animateScrollToItem(line, ahead)
+                    } finally {
+                        previous?.request?.let(reading.follow::finishReturn)
                     }
                 }
             }
@@ -145,6 +199,7 @@ internal fun LyricsScreen(
                 LazyColumn(
                     state = reading.list,
                     modifier = Modifier.fillMaxSize()
+                        .onSizeChanged { measuredHeight = it.height }
                         .then(if (manualReading) Modifier.nestedScroll(scrolling) else Modifier),
                     userScrollEnabled = active,
                     contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = 14.dp, bottom = 22.dp),
@@ -160,15 +215,9 @@ internal fun LyricsScreen(
                         LyricsRow(
                             row, result.synced, phase, accent, nextTime, { player.lyricsPosition },
                             motionEnabled, blur, focus = {
-                                val line = current.value
-                                if (index == line || line < 0 || !reading.follow.following) 0f
-                                else {
-                                    val layout = reading.list.layoutInfo
-                                    val item = layout.visibleItemsInfo.firstOrNull { it.index == index }
-                                    if (item == null) 0f else LyricRowFocus.weight(
-                                        index, line, true, item.offset, layout.viewportSize.height / 5, fadeRange
-                                    )
-                                }
+                                LyricRowFocus.inViewport(
+                                    measuredHeight, index, current.value, reading.follow.following, fadeRange
+                                ) { reading.list.layoutInfo }
                             },
                             modifier = if (seekable) Modifier.clickable(role = Role.Button, onClickLabel = seekLabel) {
                                 player.seekLyric(identity, row.time)
@@ -178,18 +227,18 @@ internal fun LyricsScreen(
                 }
                 if (result.synced && !reading.follow.following && active) {
                     val description = stringResource(R.string.lyrics_follow_description)
-                    Button(
+                    Surface(
                         onClick = reading.follow::follow,
                         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp)
-                            .heightIn(min = ActionSize).semantics { contentDescription = description },
+                            .semantics { contentDescription = description; role = Role.Button },
                         shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = accent, contentColor = MaterialTheme.colorScheme.onPrimary
-                        ),
-                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
+                        color = accent,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        shadowElevation = 2.dp
                     ) {
-                        Text(stringResource(R.string.lyrics_current_line))
+                        Text(stringResource(R.string.lyrics_current_line),
+                            Modifier.padding(horizontal = 11.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -269,17 +318,29 @@ private fun LyricsRow(
         scaleX = scale.value
         scaleY = scale.value
         transformOrigin = TransformOrigin(if (rtl) 1f else 0f, .5f)
-        val weight = focus()
-        renderEffect = blur.getOrNull(LyricRowFocus.blurLevel(weight) - 1)
         if (blur.isEmpty()) {
             compositingStrategy = CompositingStrategy.ModulateAlpha
-            alpha = 1f - .09f * weight
+            alpha = 1f - .09f * focus()
+        }
+    } else Modifier
+    // Apply the effect from the current draw and viewport. Each mounted row owns its
+    // blur layer, independently of the lazy item's reusable transform layer.
+    val focusBlur = if (blur.isNotEmpty()) Modifier.drawWithCache {
+        val blurLayer = obtainGraphicsLayer()
+        onDrawWithContent {
+            val effect = blur.getOrNull(LyricRowFocus.blurLevel(focus()) - 1)
+            if (effect == null) drawContent()
+            else {
+                blurLayer.renderEffect = effect
+                blurLayer.record { this@onDrawWithContent.drawContent() }
+                drawLayer(blurLayer)
+            }
         }
     } else Modifier
     Column(
         modifier.fillMaxWidth().heightIn(min = if (row.time != null) 48.dp else 24.dp)
             .padding(vertical = 5.dp, horizontal = 4.dp)
-            .then(emphasis)
+            .then(emphasis).then(focusBlur)
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val density = LocalDensity.current

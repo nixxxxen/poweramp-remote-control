@@ -68,6 +68,7 @@ internal class PlayerSwipeGesture(
     private var finished = false
     private var dx = 0f
     private var dy = 0f
+    private var horizontalSlop = 0f
 
     var suppressTap = false
         private set
@@ -76,6 +77,10 @@ internal class PlayerSwipeGesture(
     var coverMove: ArtworkSwipeGesture.Move? = null
         private set
     val dragDistance get() = (vertical?.distance(dy) ?: slop) - slop
+    val miniTitleDelta: Float?
+        get() = if (region == PlayerSwipeRegion.MINI && coverMove?.trackingHorizontal == true) {
+            dx - horizontalSlop
+        } else null
 
     fun move(dx: Float, dy: Float, pointers: Int, allowed: Boolean = true) {
         if (finished || rejected) return
@@ -93,10 +98,12 @@ internal class PlayerSwipeGesture(
             suppressTap = true
             val verticalAxis = y >= x * AXIS_DOMINANCE
             horizontalLocked = region != PlayerSwipeRegion.TOP && x >= y * AXIS_DOMINANCE
+            if (horizontalLocked) horizontalSlop = if (dx < 0f) -slop else slop
             vertical = when {
                 verticalAxis && region == PlayerSwipeRegion.TOP && dy > 0f -> topAction
-                verticalAxis && region == PlayerSwipeRegion.ARTWORK && dy < 0f ->
+                verticalAxis && region == PlayerSwipeRegion.ARTWORK -> if (dy < 0f) {
                     PlayerSwipeAction.Vertical.SHOW_LYRICS
+                } else PlayerSwipeAction.Vertical.COLLAPSE
                 else -> null
             }
             if (!horizontalLocked && vertical == null) reject()
@@ -129,26 +136,31 @@ internal class PlayerDragPosition(initial: Float) : State<Float> {
         private set
     var revision by mutableIntStateOf(0)
         private set
-    private var held = false
+    var isHeld by mutableStateOf(false)
+        private set
 
     fun grab(): Float {
-        held = true
+        isHeld = true
         revision++
         return value
     }
 
     fun dragTo(position: Float) {
-        if (held) value = position
+        if (isHeld) value = position
     }
 
     fun release() {
-        if (!held) return
-        held = false
+        if (!isHeld) return
+        isHeld = false
         revision++
     }
 
+    fun place(position: Float) {
+        if (!isHeld) value = position
+    }
+
     suspend fun settle(target: Float, spec: AnimationSpec<Float>, animateMotion: Boolean): Boolean {
-        if (held) return false
+        if (isHeld) return false
         val settling = revision
         if (animateMotion && value != target) {
             animate(value, target, animationSpec = spec) { sample, _ ->
@@ -248,12 +260,17 @@ internal fun Modifier.playerSwipes(
                             geometry.sheet(size.width.toFloat(), size.height.toFloat(), 0f, miniPresent).top
                         } else 200.dp.toPx()
                         transition.dragTo(vertical.progress(start, gesture.dragDistance, travel))
-                    } else if (region == PlayerSwipeRegion.ARTWORK && cover != null && navigationReady) {
+                    } else if (cover?.trackingHorizontal == true && navigationReady) {
+                        val miniDelta = gesture.miniTitleDelta
+                        val transition = if (miniDelta != null) {
+                            model.player.miniMetadataMotion.offset
+                        } else artwork.offset
                         if (held == null) {
-                            held = artwork.offset
-                            start = artwork.offset.grab()
+                            held = transition
+                            start = transition.grab()
                         }
-                        artwork.move(model.player, start + cover.translationX, horizontalWidth)
+                        if (miniDelta != null) transition.dragTo(start + miniDelta)
+                        else artwork.move(model.player, start + cover.translationX, horizontalWidth)
                     } else {
                         held?.release()
                     }
@@ -264,8 +281,10 @@ internal fun Modifier.playerSwipes(
                         is PlayerSwipeAction.Track -> {
                             if (region == PlayerSwipeRegion.MINI) {
                                 haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                held?.release()
                             }
-                            model.player.navigateTrack(action.direction, NavigationSource.SWIPE)
+                            model.player.navigateTrack(action.direction, NavigationSource.SWIPE,
+                                animateMiniTitle = region == PlayerSwipeRegion.MINI && motionEnabled())
                         }
                         PlayerSwipeAction.Vertical.SHOW_LYRICS -> model.player.setLyricsMode(true)
                         PlayerSwipeAction.Vertical.HIDE_LYRICS -> model.player.setLyricsMode(false)

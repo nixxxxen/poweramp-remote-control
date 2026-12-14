@@ -177,22 +177,24 @@ requirements other than the five follow-up issues listed below.
 - [x] Maintainer confirmation of the preceding task's requested behavior outside the five reported
   exceptions. This is not a new all-OEM/API-level matrix. See [STATUS.md](STATUS.md).
 
-### Gesture/reading follow-up — five reported UI issues (2026-12-11)
+### Gesture and lyrics corrections (2026-12-11)
 
-Fixes are pending, not implemented in the checkpoint/documentation task. Preserve every other
-behavior the maintainer marked working and the existing shared playback anchor/read cache.
+The fixes use the existing gesture owner, playback anchor and reading cache.
 
-- [ ] Restore inactive lyric blur reliably through repeated paused collapse/expand, including the
-  reported third opening. Do not mask the issue with a playback tick or forced musical clock.
-- [ ] Animate Current line and three-second idle return from the actual manually scrolled viewport,
+- [x] Apply inactive lyric blur from the measured viewport and its row draw cache on each
+  attachment, including on pause. JVM coverage includes six repeated attachments.
+- [x] Animate Current line and three-second idle return from the actual manually scrolled viewport,
   in either direction. Keep authoritative row/word timing independent of viewport animation.
-- [ ] Permit downward collapse from the artwork as well as the top strip. Keep lyrics top-only
+- [x] Permit downward collapse from the artwork as well as the top strip. Keep lyrics top-only
   dismissal, central scrolling, upward lyrics opening and horizontal artwork navigation intact.
-- [ ] Make the floating Current line pill visually smaller without reducing its label size or
+- [x] Make the floating Current line pill visually smaller without reducing its label size or
   accessible touch target and without restoring a full-width opaque footer.
-- [ ] Make mini-player title motion follow the finger during horizontal drag. Cancelled/short
+- [x] Make mini-player title motion follow the finger during horizontal drag. Cancelled/short
   gestures return it without navigation; committed gestures send exactly one existing command and
   transition directionally to confirmed metadata. Keep dock tap, Play/Pause and metadata marquee.
+- [ ] Confirm the actual hardware blur on paused openings one through six and check both ways
+  of returning from a distant lyric row, cover dismissal, mini title interruption and touch targets
+  on a paired phone. See [STATUS.md](STATUS.md#gesture-and-lyrics-corrections--unreleased-2026-12-11).
 
 ### Exact Album and Artist from the current track — separate capability
 

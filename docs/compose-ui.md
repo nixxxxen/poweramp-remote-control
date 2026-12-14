@@ -5,25 +5,26 @@ the enhanced-lyrics checkpoint `72c18d5` and first Compose slice `2f25a89`. The 
 application ID, private preferences, request formats, services and release version numbers are
 retained.
 
-## Maintainer follow-up — 2026-12-11
+## Gesture and lyrics corrections — 2026-12-11
 
-The gesture/reading implementation is preserved as `f4e3d68`. The maintainer explicitly marked
-all preceding interaction requirements working except the following issues; this is not a new
-all-device matrix. Only a follow-up prompt is requested, not implementation in this task.
+The maintainer confirmed the `f4e3d68` interactions outside the five issues recorded at `ac61290`.
+The follow-up changes only Phone presentation.
 
-| Report | Current behavior | Requested correction |
-| --- | --- | --- |
-| 5 | Inactive-row blur can disappear on the third collapse/re-expand while paused. | Reproduce repeated openings with no playback ticks and fix effect/focus/viewport restoration; keep active/manual/plain text sharp. |
-| 6 | Button/idle follow return snaps because the current scroll branch forces an immediate return. | Animate from the actual viewport in either direction; preserve immediate authoritative timing and appropriate initialization/seek handling. |
-| 7 | Downward artwork dismissal is accepted only from the top strip. | Also accept it on the cover, without broadening lyrics dismissal into the central scroll region or breaking other axes. |
-| 8 | Current line pill has excessive visual size. | Reduce padding/visual footprint, not font size or accessibility; keep a compact floating opaque pill. |
-| 9 | Mini swipes dispatch navigation but supply no drag offset to the title. | Move current title with the finger, restore on cancellation, and complete directionally with confirmed metadata after one command. |
+| Report | Implementation |
+| --- | --- |
+| 5. Blur after paused reopen | The new lyric list waits for its own viewport measurement and computes row focus from that layout. On API 31+ the draw cache owns the blur layer for each drawn row and applies an effect from the bounded radius cache. The existing scale layer no longer owns the blur effect. Manual and active rows stay sharp, plain lyrics have no blur layer, and API 26–30 retains the opacity fallback. |
+| 6. Current line and idle return | Both actions request the same interruptible pixel scroll. It travels through intervening rows at long distances and targets the current confirmed line as it scrolls. A new text or confirmed anchor in ordinary following still takes the immediate path. Reduced motion also uses that path. The idle timeout stays at 3,000 ms after touch and fling. |
+| 7. Swipe down on cover | An artwork-mode downward swipe can start on the cover or the top strip. The original gesture owner handles both. Lyrics still dismiss only from the top strip, and the central list retains scroll and seek gestures. |
+| 8. Current line pill | The opaque background wraps the existing label with 11 dp horizontal and 4 dp vertical padding. The clickable Material surface retains its 48 dp interactive target. |
+| 9. Mini-player title drag | The title and artist move within the clipped metadata area as the axis locks, with the marquee paused at its displayed position. A short or cancelled gesture settles to the center. A committed swipe continues in its direction and hands off to confirmed metadata keyed by track identity and the latest navigation generation. Failure, disconnect or an expired request releases the offset. |
 
-Do not treat suspected RenderEffect/layer reuse as a confirmed cause without evidence. A redraw
-loop or simulated playback advance is not a fix. For mini-player motion, keep metadata marquee
-independent, clip to the text region, preserve Play/Pause/tap hit testing and reject stale responses.
-Tests/builds already listed below describe the implementation checkpoint; this documentation-only
-handoff does not rerun them or claim a verified visual fix.
+Source inspection found that the old positioning coroutine could read the retained
+`LazyListState.layoutInfo` before the new viewport was measured. It also read focus and assigned
+`RenderEffect` in the same reusable transform-layer block. The reported problem can look
+similar to intentional manual-reading focus, which has a Current line control. JVM checks
+exercise successive viewport attachments at a fixed paused line and separately confirm the
+manual-reading bypass. The underlying device rendering failure and any Android layer reuse
+defect remain unconfirmed. See [STATUS.md](../STATUS.md#gesture-and-lyrics-corrections--unreleased-2026-12-11).
 
 ## Player gestures and reading — 2026-12-10
 

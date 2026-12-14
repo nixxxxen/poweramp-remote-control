@@ -96,6 +96,7 @@ internal class PlayerModel(
     private var preview: CoverFrame? = null
     var cover by mutableStateOf(CoverFrame())
         private set
+    val miniMetadataMotion = MiniMetadataMotion()
     var palette by mutableStateOf(ArtworkPalette.FALLBACK)
         private set
 
@@ -324,6 +325,7 @@ internal class PlayerModel(
         ratingTarget.confirm(null)
         volumeTarget.confirm(null)
         navigation = ArtworkNavigationCoordinator()
+        miniMetadataMotion.cancel()
         artworkRequest = null
         artworkFallback?.let(handler::removeCallbacks)
         navTimeout?.let(handler::removeCallbacks)
@@ -353,6 +355,12 @@ internal class PlayerModel(
         val update = navigation.confirmState(identity ?: "no-track", key, runtime.replaying,
             ValueAnimator.areAnimatorsEnabled())
         artworkRequest = update.artworkRequest
+        if (update.trackChanged) {
+            val request = update.artworkRequest
+            miniMetadataMotion.trackConfirmed(identity, request?.takeUnless {
+                it.immediate || (it.relationReliable && update.previewMismatch)
+            }?.navigationGeneration)
+        }
         if (!update.changed) return
         paletteGate.begin(key)
         artworkFallback?.let(handler::removeCallbacks)
@@ -422,7 +430,9 @@ internal class PlayerModel(
             direction = shown?.direction ?: frame.direction, animate = shown?.animate ?: false
         ) else frame
         preview = null
-        if (!navigation.hasPendingNavigation()) navTimeout?.let(handler::removeCallbacks)
+        if (!navigation.hasPendingNavigation() && miniMetadataMotion.pending == null) {
+            navTimeout?.let(handler::removeCallbacks)
+        }
     }
 
     fun cachedNeighbor(direction: CoverDirection): ArtworkPresentationStore.Entry? {
@@ -431,16 +441,19 @@ internal class PlayerModel(
         return ArtworkPresentationStore.getNeighbor(connection.serverId, key, direction)
     }
 
-    fun navigateTrack(direction: CoverDirection, source: NavigationSource) {
+    fun navigateTrack(direction: CoverDirection, source: NavigationSource, animateMiniTitle: Boolean = false) {
         val binder = runtime.binder ?: return
         val neighbor = cachedNeighbor(direction)
         val intent = navigation.requestNavigation(direction, source, trackReady)
         if (!intent.accepted) return
+        if (animateMiniTitle) miniMetadataMotion.submitted(trackIdentity, intent.generation, direction)
+        else miniMetadataMotion.cancel()
         navigation.attachExpectedPreview(intent.generation, neighbor?.contentIdentity)
         preview = neighbor?.let { CoverFrame(it.contentIdentity, it.artwork, direction, true) }
         preview?.let { cover = it }
         navTimeout?.let(handler::removeCallbacks)
         navTimeout = Runnable {
+            miniMetadataMotion.cancel(intent.generation)
             if (navigation.abortNavigation(intent.generation)) restoreCover()
         }.also { handler.postDelayed(it, ARTWORK_NAVIGATION_MS) }
         when (intent.command) {
@@ -452,6 +465,7 @@ internal class PlayerModel(
 
     private fun abortNavigation() {
         navTimeout?.let(handler::removeCallbacks)
+        miniMetadataMotion.cancel()
         if (navigation.abortNavigation()) restoreCover()
     }
 

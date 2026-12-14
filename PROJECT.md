@@ -38,13 +38,13 @@ Lyrics and full-player dismissal use the layer at touch-down. Browse screens ret
 connection status and Player devices access. Overflowing player metadata travels between both
 ends of the measured line, with no wrap and the full accessibility label.
 
-The gesture/reading checkpoint is `f4e3d68`. On 2026-12-11 the maintainer marked the preceding
-interaction requirements working except five UI issues: missing blur on the third paused
-collapse/expand cycle, snapping rather than animated follow return, artwork dismissal limited to
-the top strip, an oversized Current line pill, and no finger-following mini-player title motion.
-These are pending fixes, not changes made by the checkpoint/documentation task. Detailed scope
-and confirmation boundaries are in STATUS.md, ROADMAP.md and docs/compose-ui.md. Preserve all
-other confirmed behavior; the reported issues do not authorize a runtime or timing-model rewrite.
+The gesture/reading checkpoint is `f4e3d68`. The follow-up on `ac61290` addresses the five
+exceptions the maintainer reported on 2026-12-11. The cover and upper region share one dismissal
+gesture owner, and the mini-player moves only confirmed title/artist content within its metadata
+viewport. Its swipe direction follows the existing navigation generation. The lyric list confirms
+the current viewport measurement before following and owns blur in the draw cache for each row.
+The compact follow action and idle return share an interruptible pixel scroll. Device verification
+is tracked in [STATUS.md](STATUS.md#gesture-and-lyrics-corrections--unreleased-2026-12-11).
 
 ### Server (`:app`)
 
@@ -1181,9 +1181,10 @@ the official Accompanist JVM artifact.
 The 48 dp artwork/text toggle morphs its internal strokes between the image and text shapes.
 Lyrics replace the artwork square in the same stage. The Compose lazy list renders plain text,
 timed lines and Enhanced LRC with the artwork-derived active accent and separate smaller backing
-text. Manual scrolling suspends timed following. The floating **Current line** button restores it
-at once. It also resumes after three seconds without manual input, measured after touch and fling
-end and scoped to the visible reading identity. Following gives nearby upcoming rows more focus
+text. Manual scrolling suspends timed following. The floating **Current line** button and the
+three-second inactivity return use the same scroll from the current offset. The timer starts
+after touch and fling and remains scoped to the visible reading identity. Following gives nearby
+upcoming rows more focus
 as they approach the anchor in the viewport. The active row stays sharp. Android 12+ uses cached
 blur levels for visible inactive rows. API 26–30 uses an opacity falloff with the same scale and
 color emphasis. A cached Android Canvas drawing leaf measures each visible line and clips the colored

@@ -47,14 +47,27 @@ class PlayerGesturesTest {
     }
 
     @Test
-    fun onlyUpwardArtworkDragShowsLyricsAndReversalCanCancel() {
+    fun artworkSwipeSelectsLyricsOrCollapseAndReversalCanCancel() {
         val open = gesture(PlayerSwipeRegion.ARTWORK)
         open.move(1f, -70f, 1)
         assertEquals(PlayerSwipeAction.Vertical.SHOW_LYRICS, open.finish(false))
 
         val down = gesture(PlayerSwipeRegion.ARTWORK)
         down.move(1f, 70f, 1)
+        assertEquals(PlayerSwipeAction.Vertical.COLLAPSE, down.vertical)
+        assertEquals(PlayerSwipeAction.Vertical.COLLAPSE, down.finish(true))
         assertNull(down.finish(true))
+
+        val reversedCover = gesture(PlayerSwipeRegion.ARTWORK)
+        reversedCover.move(1f, 70f, 1)
+        assertEquals(PlayerSwipeAction.Vertical.COLLAPSE, reversedCover.vertical)
+        reversedCover.move(1f, -70f, 1)
+        assertNull(reversedCover.finish(true))
+        assertTrue(reversedCover.suppressTap)
+
+        val horizontalCover = gesture(PlayerSwipeRegion.ARTWORK)
+        horizontalCover.move(-65f, 5f, 1)
+        assertEquals(PlayerSwipeAction.Track(CoverDirection.NEXT), horizontalCover.finish(true))
 
         val reversed = gesture(PlayerSwipeRegion.TOP, lyricsAtDown = true)
         reversed.move(1f, 120f, 1)
@@ -79,9 +92,24 @@ class PlayerGesturesTest {
             val swipe = gesture(PlayerSwipeRegion.MINI)
             swipe.move(distance / 6f, 0f, 1)
             assertTrue(swipe.suppressTap) // same Initial-pass condition for cover, title and Play/Pause
+            val title = MiniMetadataMotion()
+            val resting = title.offset.grab()
+            title.offset.dragTo(resting + checkNotNull(swipe.miniTitleDelta))
+            assertTrue(title.offset.value * distance > 0)
+            assertNull(title.pending) // still dragging, with no pending command or incoming title
             swipe.move(distance, 2f, 1)
+            title.offset.dragTo(resting + checkNotNull(swipe.miniTitleDelta))
+            title.offset.release()
             val action = swipe.finish(true) as PlayerSwipeAction.Track
-            assertEquals(command, coordinator.requestNavigation(action.direction, NavigationSource.SWIPE, true).command)
+            val request = coordinator.requestNavigation(action.direction, NavigationSource.SWIPE, true)
+            assertEquals(command, request.command)
+            title.submitted("first", request.generation, action.direction)
+            val pending = checkNotNull(title.pending)
+            assertTrue((pending.outgoingOffset("first", title.offset.revision, 160f) - title.offset.value) * distance > 0)
+            assertNull(title.confirmed)
+            title.trackConfirmed("second", request.generation)
+            assertEquals(MiniMetadataMotion.Confirmed("first", "second", if (distance < 0f) -1 else 1),
+                title.confirmed)
             assertNull(swipe.finish(true))
         }
 
@@ -89,6 +117,49 @@ class PlayerGesturesTest {
         tap.move(3f, 4f, 1)
         assertFalse(tap.suppressTap)
         assertNull(tap.finish(true))
+    }
+
+    @Test
+    fun miniTitleFollowsReversalAndSettlesWithoutNavigationOnShortRelease() = runBlocking {
+        val swipe = gesture(PlayerSwipeRegion.MINI)
+        val title = MiniMetadataMotion()
+        swipe.move(-4f, 0f, 1)
+        assertNull(swipe.miniTitleDelta)
+        val start = title.offset.grab()
+        swipe.move(-35f, 0f, 1)
+        title.offset.dragTo(start + checkNotNull(swipe.miniTitleDelta))
+        assertEquals(-27f, title.offset.value, 0f)
+        swipe.move(-8f, 0f, 1)
+        title.offset.dragTo(start + checkNotNull(swipe.miniTitleDelta))
+        assertEquals(0f, title.offset.value, 0f)
+        swipe.move(12f, 0f, 1)
+        title.offset.dragTo(start + checkNotNull(swipe.miniTitleDelta))
+        assertTrue(title.offset.value > 0f)
+        assertNull(swipe.finish(true))
+        assertTrue(swipe.suppressTap)
+        title.offset.release()
+        title.offset.settle(0f, tween(125), false)
+        assertEquals(0f, title.offset.value, 0f)
+        assertNull(title.pending)
+    }
+
+    @Test
+    fun miniConfirmationUsesIdentityAndLatestIntentAndClearsOnExternalChangeOrFailure() {
+        val title = MiniMetadataMotion()
+        title.submitted("first", 10L, CoverDirection.NEXT)
+        title.submitted("first", 11L, CoverDirection.PREVIOUS)
+        title.cancel(10L)
+        assertEquals(11L, checkNotNull(title.pending).generation)
+        title.trackConfirmed("second-with-same-title", 11L)
+        assertEquals(MiniMetadataMotion.Confirmed("first", "second-with-same-title", 1), title.confirmed)
+        title.submitted("second-with-same-title", 12L, CoverDirection.NEXT)
+        title.trackConfirmed("external", null)
+        assertNull(title.pending)
+        assertNull(title.confirmed)
+        title.submitted("external", 13L, CoverDirection.NEXT)
+        title.cancel()
+        assertNull(title.pending)
+        assertNull(title.confirmed)
     }
 
     @Test
