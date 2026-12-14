@@ -4,7 +4,7 @@ Poweramp Remote is distributed under the MIT License except for the specifically
 Poweramp API-derived portions below. The applications also include third-party libraries under
 their respective licenses.
 
-Distributors should provide this file and the complete `licenses/` directory with the APKs.
+Distributors should provide this file and the complete `licenses/` directory (also supplied as `licenses.zip`) with the APKs.
 
 ## Poweramp public Intent and ContentProvider APIs
 
@@ -64,7 +64,7 @@ Project license sources:
 - [AndroidX and Media3](https://source.android.com/docs/setup/about/licenses)
 - [JourneyApps ZXing Android Embedded](https://github.com/journeyapps/zxing-android-embedded/blob/master/LICENSE)
 - [ZXing](https://github.com/zxing/zxing/blob/master/LICENSE)
-- [Kotlin](https://github.com/JetBrains/kotlin/blob/v2.1.20/license/LICENSE.txt)
+- [Kotlin](https://github.com/JetBrains/kotlin/blob/v2.2.21/license/LICENSE.txt)
 - [kotlinx.coroutines](https://github.com/Kotlin/kotlinx.coroutines/blob/1.9.0/LICENSE.txt)
 - [Guava](https://github.com/google/guava/blob/v33.3.1/LICENSE)
 - [JSpecify](https://github.com/jspecify/jspecify/blob/v1.0.0/LICENSE)
@@ -129,7 +129,7 @@ Parts of Kotlin's collections are derived from GWT, Copyright 2007-2008 Google I
 unsigned-number implementation are derived from Guava's `UnsignedLongs`, Copyright 2011 The Guava
 Authors. Both are covered by the Apache License 2.0 above. The version-specific Kotlin attribution
 manifest is available in the
-[`Kotlin 2.1.20 license directory`](https://github.com/JetBrains/kotlin/blob/v2.2.21/license/README.md).
+[`Kotlin 2.2.21 license directory`](https://github.com/JetBrains/kotlin/blob/v2.2.21/license/README.md).
 
 Kotlin time code includes work from ThreeTenBP under this BSD 3-Clause license:
 

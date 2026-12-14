@@ -7,14 +7,14 @@ Android player device with Poweramp, plus a separate native Phone Client.
 
 Current application versions are independent:
 
-- Server: `0.11.0` (`versionCode 14`);
-- Phone Client: `0.8.0` (`versionCode 17`);
+- Server: `0.12.0` (`versionCode 15`);
+- Phone Client: `0.9.0` (`versionCode 18`);
 - local API: `v1` (unchanged).
 
 The legacy Android application IDs under `dev.r4remote` are intentionally retained only for
 in-place upgrade compatibility, so existing Server tokens and Phone pairing preferences survive.
-Both legacy apps previously shipped `versionCode 7`; the Server counter is now `14` and the Phone
-counter is `17`. Future Server and Phone codes must continue to advance separately. The legacy IDs
+Both legacy apps previously shipped `versionCode 7`; the Server counter is now `15` and the Phone
+counter is `18`. Future Server and Phone codes must continue to advance separately. The legacy IDs
 are not the current product or source namespace.
 
 ## Read first
@@ -124,6 +124,9 @@ Version history:
 - Phone Client `0.8.0` adds persisted transport policy, manual LAN/Direct switching, bounded
   recovery including Server stop/restart under Direct preference, Network-bound LAN requests,
   and optional 100-event in-memory diagnostics. Server stays `0.11.0`; API remains `v1`.
+- Server `0.12.0` / Phone Client `0.9.0` add read-only local lyrics, an additive Bearer-only
+  API v1 route and synchronized lines/words. Phone uses one Compose host with a shared mini/full
+  player, Library, Search and Settings. The service owns lyric prefetch and the playback anchor.
 
 Do not introduce a cloud dependency, duplicate Poweramp path, duplicate Server service, protocol
 fork, or unrelated architectural rewrite unless explicitly requested.
@@ -195,21 +198,18 @@ The following functionality is implemented and working:
 - safe system-bar/display-cutout/navigation insets on every Phone presentation screen;
 - scanner-only portrait default with landscape retained when the calling app screen is landscape;
 - square rounded artwork at every available player-screen size;
-- English-only Server Activity, foreground notification/channel, and embedded Web UI.
+- English Server interface, notification and Web UI, with English/Russian lyrics controls.
 
 ### Future capabilities
 
 - Queue removal, clear, reorder, and Play Next mutations;
-- Lyrics;
 - full multi-player persistence/selection.
 
-Near-term goals are lyrics-source research and agreed Phone UI changes: exact Album/Artist
-navigation and mini-player expansion replacing the Player tab. Their implementation order is not
-fixed. Additional Queue mutations remain essential but require a separate supported-API audit.
+Exact Album/Artist navigation remains planned. Additional Queue mutations remain essential but require a separate supported-API audit.
 Repeat controls and a Poweramp-owned sleep timer have lower priority for the walking/pocket-player
 use case. Multiple players and Server-side client management are deferred until needed; Scoped
 Search and encryption remain for later. See `ROADMAP.md`; do not implement planned integrations
-without a corresponding task or describe them as current `0.8.0` behavior.
+without a corresponding task or describe them as current `0.9.0` behavior.
 
 ## Known unresolved details
 

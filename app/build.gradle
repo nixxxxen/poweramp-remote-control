@@ -13,8 +13,8 @@ android {
         applicationId 'dev.r4remote.poweramp'
         minSdk 26
         targetSdk 36
-        versionCode 14
-        versionName '0.11.0'
+        versionCode 15
+        versionName '0.12.0'
 
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
     }
@@ -51,7 +51,7 @@ android {
 
 }
 
-// Carry full notices/source links with the debug APK, not only the future release bundle.
+// Carry full notices/source links in every Server APK.
 def thirdPartyAssets = tasks.register('generateThirdPartyAssets', Copy) {
     from(rootProject.file('THIRD_PARTY_NOTICES.md'))
     from(rootProject.file('licenses')) { into 'licenses' }

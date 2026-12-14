@@ -4,20 +4,15 @@ Poweramp Remote is an independent, open-source remote control for Poweramp on An
 music playback on the player device while a second Android phone, a browser, Android system media
 controls, or a compatible Wear OS controller operates it over a local connection.
 
-Current versions:
-
-- Server `0.11.0` (`versionCode 14`)
-- Phone Client `0.8.0` (`versionCode 17`)
-- local API `v1`
-
-The Server and Phone Client are separate APKs with independent version numbers.
-
-## Architecture
-
-| Component | Runs on | Responsibility |
+| App | This revision | Install on |
 | --- | --- | --- |
-| Server | Android device that runs Poweramp | Uses Poweramp's public Intent API, exposes the authenticated local API and Web UI, publishes LAN/Wi-Fi Direct discovery, and controls player-device volume. |
-| Phone Client | A second Android phone | Owns discovery, pairing, reconnect, the remote player UI, and one Android MediaSession. It controls the Server and never receives or decodes audio. |
+| Server | `0.12.0` (15) | Android player running Poweramp |
+| Phone Client | `0.9.0` (18) | Your phone |
+
+[Download the latest published release](https://github.com/nixxxxen/poweramp-remote-control/releases/latest) ·
+[Setup](#installation-and-pairing) · [Local lyrics](#local-lyrics) · [Screenshots](#screenshots)
+
+Server and Phone have independent versions and share local API `v1`.
 
 The Phone Client discovers `_poweramp-remote._tcp` over LAN and Wi-Fi Direct. Settings lets you use
 LAN only, prefer LAN with Direct fallback (the default), or prefer Direct with LAN fallback.
@@ -26,57 +21,24 @@ dialogs are always respected.
 
 ## Features
 
-- **Playback and volume:** play/pause, previous/next, seek, shuffle, ratings, detailed metadata,
-  artwork, and the player device's media volume, with Android MediaSession/Wear controls.
-- **Library:** browse all tracks, artists, albums, folders, and playlists with lazy artwork and
-  full-list sorting.
-- **Search:** categorized Tracks, Artists, and Albums results, typo-tolerant matching, structured
-  artist/title queries, independent pagination, and removable local history.
-- **Queue:** view and play exact Queue occurrences, including duplicates, and add one track or an
-  ordered batch of up to 100 tracks.
-- **Web UI:** a small authenticated browser remote for essential playback, seek, rating, shuffle,
-  artwork, metadata, and volume controls.
-- **Connection control:** saved LAN/Direct preferences, manual switching, automatic recovery, and
-  an optional developer-mode viewer for the latest 100 connection events.
+- **Playback and volume.** Control Poweramp, seek, shuffle, rate tracks and adjust the player's
+  volume from your phone. Android media controls also work on compatible Wear OS devices.
+- **Player.** Tap the mini-player to expand it without losing your place in the library.
+  Swipe left or right to change tracks. The full player takes its colors from the cover.
+- **Local lyrics.** Follow timed lines or individual words, read plain text and tap a timed line
+  to seek. Lyrics come from your music folder.
+- **Library and search.** Browse and sort tracks, artists, albums, folders and playlists.
+  Search groups results by type and supports typos and `artist - title` queries.
+- **Queue.** Play a specific entry even when a song appears twice. Add one track or up to
+  100 selected tracks in order.
+- **Web UI.** Control playback and volume in a browser on the same trusted network.
 
 ## Screenshots
 
-Screenshots show Phone `0.7.0`; the new connection settings and actions are described below.
-
-<table>
-  <tr>
-    <th>Phone Client — Now playing</th>
-    <th>Phone Client — Library</th>
-  </tr>
-  <tr>
-    <td align="center" valign="top">
-      <img src="docs/screenshots/phone-now-playing.jpg"
-           alt="Phone Client now playing screen"
-           width="360">
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/screenshots/phone-library.jpg"
-           alt="Phone Client library screen"
-           width="360">
-    </td>
-  </tr>
-  <tr>
-    <th>Phone Client — Search</th>
-    <th>Phone Client — Player devices</th>
-  </tr>
-  <tr>
-    <td align="center" valign="top">
-      <img src="docs/screenshots/phone-search.jpg"
-           alt="Phone Client search screen"
-           width="360">
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/screenshots/phone-player-devices.jpg"
-           alt="Phone Client player devices screen connected through LAN"
-           width="360">
-    </td>
-  </tr>
-</table>
+| App | Screens |
+| --- | --- |
+| Server | [Now playing](docs/screenshots/server-now-playing.png) · [Pairing](docs/screenshots/server-pairing.png) |
+| Phone Client | [Now playing](docs/screenshots/phone-now-playing.jpg) · [Library](docs/screenshots/phone-library.jpg) · [Search](docs/screenshots/phone-search.jpg) · [Player devices](docs/screenshots/phone-player-devices.jpg) |
 
 ## Requirements
 
@@ -92,23 +54,10 @@ group owner for the current fallback connection to work.
 
 ## Installation and pairing
 
-Download the two APKs from the [latest GitHub Release](../../releases/latest):
-
-- `Poweramp-Remote-Server-v0.11.0.apk`
-- `Poweramp-Remote-Phone-v0.8.0.apk`
-
-The release also provides `SHA256SUMS.txt` plus the project and third-party license notices.
-
-> **Connection update:** install Phone Client `0.8.0` over public Phone `0.7.0` without
-> uninstalling. Server `0.11.0` is unchanged and does not need reinstalling. The application ID and
-> permanent release certificate are retained, preserving pairing, credentials, and app data.
-
-> **Historical debug-build boundary:** pre-release APKs were signed with Android debug
-> certificates. Release-signed APKs still cannot update those installations. Uninstall both old
-> debug apps before installing a public release; uninstalling removes local credentials and pairing
-> preferences, so pair Server and Phone again afterward.
-
-Then:
+Download the Server and Phone APKs from the [same release](https://github.com/nixxxxen/poweramp-remote-control/releases/latest).
+Verify both downloads against `SHA256SUMS.txt`. For local lyrics, use Server `0.12.0` and Phone
+`0.9.0` together. Update both public apps in place to keep pairing and preferences.
+An old build signed with a different certificate requires a fresh install and re-pairing.
 
 1. Install the Server APK on the Android device that runs Poweramp. Open it, grant the requested
    permissions, and start the Server.
@@ -123,12 +72,28 @@ After successful pairing, the Phone Client stores the Server identity and creden
 backup-excluded app storage and reconnects automatically using the saved transport policy. Confirm
 any system dialogs shown on either device when Direct is allowed.
 
-The Phone bottom bar opens **Player**, **Library**, **Search**, and **Settings**. The connection pill
-opens **Player devices**, and the Queue button in the Player toolbar opens the current Poweramp
-Queue. Settings provides **Allow Wi-Fi Direct connections**, **Prefer Wi-Fi Direct**, app language
-(**System default**, **Russian**, or **English**), and optional **Developer mode**. When enabled,
-**View logs** shows up to 100 connection events kept only in process memory; disabling the mode
-clears the buffer. About shows installed version metadata, licenses, and project links.
+## Using the player
+
+Library, Search and Settings share a mini-player. Tap it to expand the player. Swipe down on
+the cover to collapse it. The Queue button in the lower controls opens the Queue from below.
+Open **Player devices** from the connection indicator or Settings. Settings also includes
+language selection and optional **Developer mode** with the last 100 connection events in memory.
+
+### Local lyrics
+
+1. On Server, choose **Request Poweramp library access** if needed and approve it in Poweramp.
+2. Select **Choose music folder for lyrics** and grant read access to a local music folder
+   on internal storage or an SD card. Play a track and use **Check current track lyrics**.
+3. On Phone, swipe up on the cover or tap the lyrics button. Scroll to read ahead, tap
+   **Current line** to return or wait three seconds after scrolling stops. Swipe down from
+   the top to return to the cover.
+
+Server looks for a matching file such as `Song.lrc` beside `Song.flac`. If it is missing or
+empty, Server checks supported tags in MP3/ID3, FLAC, M4A/MP4, Ogg Vorbis and Opus files.
+Word highlighting needs Enhanced LRC timestamps. For ambiguous legacy files choose the
+LRC encoding on Server. [Supported fields and limits](PROJECT.md#formats-encodings-and-evidence).
+
+### Connections
 
 Under Direct preference, a healthy Direct connection stays active when LAN returns. Player devices
 can temporarily override the preference; switching to LAN asks for confirmation. If the preferred
@@ -140,7 +105,7 @@ in with the credential copied through the Server's explicit Web UI credential ac
 
 ## Security
 
-Poweramp Remote is local-first and has no cloud service. The QR code contains the stable Server ID,
+Poweramp Remote uses a local connection without a cloud service. The QR code contains the stable Server ID,
 API version, and a short-lived one-time pairing secret; it does not contain the persistent Bearer
 credential or an IP address. A successful exchange invalidates the one-time secret.
 
@@ -153,7 +118,7 @@ re-pair the player if a credential may have been exposed.
 
 - Audio stays on the player device; this project is a controller, not an audio-streaming client.
 - Queue removal, clearing, reordering, and Play Next are not implemented because the audited public
-  Poweramp API does not document those mutations. Lyrics are not implemented.
+  Poweramp API does not document those mutations.
 - Persistence currently targets one paired Server; full multi-player selection is not implemented.
 - Wi-Fi Direct depends on platform/OEM support, permissions, Location Mode on older Android, group
   owner selection, and user-approved system prompts.
@@ -166,7 +131,7 @@ See the [roadmap](ROADMAP.md) for planned work and explicit non-goals.
 
 ## Development
 
-The project uses the Gradle Wrapper, JDK 21, and Android SDK 36. The wrapper selects a locally
+The Phone UI uses Kotlin and Jetpack Compose. Both modules use the Gradle Wrapper, JDK 21 and Android SDK 36. The wrapper selects a locally
 installed JDK 21 for the build daemon, independently of the shell's launcher JDK. In Android Studio
 you can also set Gradle JDK to JDK 21. The Android minimum remains API 26.
 A full local verification run is:

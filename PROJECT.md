@@ -8,12 +8,12 @@ with Poweramp, a retained same-origin Web UI, and a native Android Phone Client.
 The primary use case is control during walks: a wired-headphone player stays in a pocket while
 the Phone is at hand. Prioritize convenient remote actions for this one-Phone/one-player setup.
 
-- Server: `0.11.0` (`versionCode 14`)
-- Phone Client: `0.8.0` (`versionCode 17`)
+- Server: `0.12.0` (`versionCode 15`)
+- Phone Client: `0.9.0` (`versionCode 18`)
 - API: `v1` (unchanged)
 
 The two application versions are deliberately independent. Both old application IDs shipped
-`versionCode 7`; the Server counter is now `14` and the Phone counter is `17`. This preserves
+`versionCode 7`; the Server counter is now `15` and the Phone counter is `18`. This preserves
 Android upgrade compatibility while later Server and Phone codes continue to advance independently. The existing Android
 `applicationId` values remain unchanged solely so upgrades preserve the Server API token and Phone
 Client pairing. Current source namespaces and UI terminology are device-neutral.
@@ -22,29 +22,14 @@ Client pairing. Current source namespaces and UI terminology are device-neutral.
 
 The repository contains two native Android application modules.
 
-### Unreleased Compose Phone presentation
+### Compose Phone presentation
 
-The redesign on `codex/phone-ui-redesign` retains the lyrics and early Compose checkpoints.
-All ordinary Phone screens now share one Kotlin/Compose host, theme and navigation. The mini-player
-expands into the full player with one moving artwork surface. Queue, lyrics, dialogs and secondary
-screens stay in the same scene. ZXing retains its camera Activity. The release version and
-application ID are unchanged. Implementation and verification are recorded in
-[`docs/compose-ui.md`](docs/compose-ui.md) and [`STATUS.md`](STATUS.md).
-
-The timing/contrast/read-recovery checkpoint is `9b80a15`. On 2026-12-10 the maintainer confirmed
-readable artwork-adapted text, stable lyric loading and no lag observed in the cases tried. The
-same Compose scene now coordinates swipes on the mini-player, artwork and compact top region.
-Lyrics and full-player dismissal use the layer at touch-down. Browse screens retain their
-connection status and Player devices access. Overflowing player metadata travels between both
-ends of the measured line, with no wrap and the full accessibility label.
-
-The gesture/reading checkpoint is `f4e3d68`. The follow-up on `ac61290` addresses the five
-exceptions the maintainer reported on 2026-12-11. The cover and upper region share one dismissal
-gesture owner, and the mini-player moves only confirmed title/artist content within its metadata
-viewport. Its swipe direction follows the existing navigation generation. The lyric list confirms
-the current viewport measurement before following and owns blur in the draw cache for each row.
-The compact follow action and idle return share an interruptible pixel scroll. Device verification
-is tracked in [STATUS.md](STATUS.md#gesture-and-lyrics-corrections--unreleased-2026-12-11).
+Phone `0.9.0` uses one Kotlin/Compose scene with shared artwork, a mini-player and an
+expandable full player. The gesture owner locks to the layer at touch-down. Swiping down
+on the cover or header collapses the player. When lyrics are open, only the header dismisses
+them and the center remains scrollable. Mini-player title motion follows the drag and
+hands off to confirmed track metadata. Long labels scroll horizontally without wrapping.
+See [UI design and checks](docs/compose-ui.md) and [device evidence](STATUS.md#device-checks).
 
 ### Server (`:app`)
 
@@ -206,8 +191,7 @@ uses the unchanged reconnect/WebSocket path.
 
 ### Transport policy and confirmed connections
 
-Server `0.11.0` and Phone `0.8.0` are the current published versions. Phone `0.8.0` adds these modes
-with the same Server APK and API `v1`:
+Phone retains the three API `v1` connection policies introduced in `0.8.0`.
 
 | Policy | Behavior |
 |---|---|
@@ -917,99 +901,11 @@ remote-volume slider. The native Phone Client adds the same volume control and a
 using the same Bearer routes and waiting for confirmed snapshots rather than making authoritative
 optimistic state changes.
 
-### Published player presentation baseline
+## Local lyrics
 
-The following View/SeekBar details describe the published Phone `0.8.0` baseline. The unreleased
-Compose host described above supersedes its screen implementation, not its playback capabilities.
-
-The published Phone main screen is deliberately player-only and non-scrolling on a typical smartphone:
-rounded artwork receives the flexible space; Previous/Play-Pause/Next remain primary; rating,
-Like/Dislike, and Shuffle are compact secondary controls with selected states, pressed feedback, and
-haptics. Seek and volume use player-specific tracks/thumbs. Codec/file type, bit depth, sample rate,
-and bitrate use fixed, artwork-independent muted metadata families selected from their raw values
-without changing formatted text. The compact right connection pill remains in its original top-right
-position as the direct Player devices action; the former left menu is replaced by the shared bottom
-navigation, and About is reached through Settings. The pill exposes
-only LAN, Wi-Fi Direct, Connecting, or Disconnected; endpoint, API, Server-ID, pairing, re-pair, and
-forget details remain on the separate **Player devices** screen. The current data model exposes a
-generic saved-device snapshot but intentionally persists only one slot in this release.
-All Phone presentation Activities use one edge-to-edge View path and add system-bar plus
-display-cutout insets to their root padding. Library/Search additionally relies on resize handling
-for the software keyboard, without applying a second inset layer. The player keeps required controls in a fixed no-scroll
-budget and gives only
-the artwork the remaining height; volume remains represented by a disabled placeholder before its
-first remote snapshot. The artwork container measures to the smaller available dimension so its
-rounded image is always square and `centerCrop` never stretches it. The QR scanner uses its own
-non-exported capture Activity: portrait is the default, while a caller already configured in
-landscape requests scanner-only landscape. The platform `SeekBar` continues to own touch/accuracy
-semantics while its playback track is rendered at `8dp` with a compact `14dp` thumb. Its elapsed
-label changes only when the displayed whole second changes; Android 11+ accessibility state reports
-the same formatted elapsed/duration values rather than the internal millisecond range.
-
-Behind only this main player content, a custom hardware-accelerated View draws a dark base, a
-palette gradient, and three oversized radial-gradient color fields. Their centers move slowly by
-canvas transforms; no artwork blur, per-frame bitmap allocation, shader construction, or additional
-artwork request is used. Palette changes cross-fade as one visual state. Rapid retargeting starts
-from the currently displayed interpolation, while Activity state preserves that visual point over
-configuration changes. The motion animator runs only while `MainActivity` is visible. When Android
-animations are disabled, both palette transition and perpetual motion are skipped and the final
-dark palette is rendered immediately. A constant dark contrast gradient remains above all dynamic
-color so existing text, chips, icons, seek, and volume styling stays unchanged.
-
-The square artwork surface contains exactly two reusable `ImageView` layers. A left swipe and Next
-move the outgoing layer left while the confirmed incoming artwork enters from the right; a right
-swipe and Previous use the opposite direction. Buttons and gestures enter the same request and
-transition path. Direct finger movement is governed by a pure touch-slop/direction/commit policy,
-with one threshold haptic and at most one command per gesture. Short, vertical, diagonal, cancelled,
-multi-touch, or unavailable-control gestures return the artwork to the confirmed center state.
-
-The presentation store keeps a process-local, Server-scoped access-ordered LRU of at most three
-service-owned artwork bitmaps. It learns Previous/Next adjacency only from one unambiguous local
-command followed by the matching authoritative remote identity; it never infers queue order from
-metadata or list position. An exact cached neighbor becomes the second layer during the gesture, so
-both covers move as a carousel, but the preview is not promoted until the Server confirms that
-identity. Neutral/external changes, rapid ambiguous command sequences, shuffle changes, reconnect,
-no-track, command failure, timeout, Server change, or a preview mismatch discard unreliable
-adjacency without recycling or copying any bitmap.
-
-The controller's expected interim `onArtworkChanged(null)` is treated as loading rather than absent
-artwork, so the outgoing bitmap remains visible. A generation-bound grace timer selects the normal
-placeholder only when the current track truly has no artwork or the current load does not complete.
-When no exact cached neighbor exists, finger movement uses a bounded rubber-band offset that keeps
-most of the current cover visible over the palette-compatible dynamic background; after commit it
-holds that small offset until the confirmed incoming bitmap is available. A cached bitmap for a
-newly confirmed identity is applied synchronously from `onStateChanged()`, while the later identical
-service delivery updates the existing layer without a second transition. Ordinary Activity rebind/
-configuration replay likewise paints current presentation state without a false transition. The
-live two-layer View never holds more than outgoing and incoming artwork and never calls `recycle()`
-on service-owned bitmaps.
-Rapid input cancels the single active animator, promotes the newest confirmed layer from its current
-visual position, and retargets one latest direction without an unbounded animation/command queue.
-If no confirming track/artwork state arrives, a generation-bound 2.2-second presentation timeout
-recenters the retained confirmed cover; it never polls or cancels the remote command. Disconnect,
-command failure, stop, and rebind likewise settle to confirmed state. With system animations
-disabled, commands still run but pending motion and confirmed artwork transitions snap directly to
-their final states.
-
-An accepted Play/Pause tap immediately retargets only the inner play triangle/pause bars while the
-existing command is sent; a matching newer snapshot confirms that presentation, and mismatch,
-failure, timeout, stop, or rebind restores the authoritative state. Confirmed external Play/Pause
-and Shuffle changes use the same retargetable morph, with Shuffle moving parallel non-crossing
-arrows into crossed arrows. Previous/Next taps nudge their glyphs without moving their buttons.
-Like and Dislike pulse once only for visible confirmed transitions to ratings `5` and `1`; initial/
-rebound state, duplicate ratings, and removal do not pulse. Main settles all motion Drawables in
-`onStop()`, and motion buttons settle on detach. Content/state descriptions and selected tint remain
-synchronized with confirmed state rather than animation completion.
-
-## Local lyrics — unreleased (2026-11-05)
-
-The implementation on codex/lyrics-prototype extends checkpoint 12ddcd8. The maintainer approved
-the additional read-only folder selection and confirmed basic end-to-end LRC/FLAC prototype
-operation, not every format or lifecycle scenario. The current work expands formats, encodings,
-typography, service-owned prefetch/retention and timestamp-row seeking. The maintainer subsequently
-confirmed ordinary operation of the expanded feature, not the complete format/device matrix.
-Versions remain Server
-0.11.0 / code 14, Phone 0.8.0 / code 17, API v1. These changes are not in the published release.
+Server `0.12.0` and Phone `0.9.0` add read-only local lyrics over API `v1`. The Phone
+prefetches lyrics for the current track. The user can read plain text, follow timed lines
+or words, and seek by tapping timed rows. Storage access stays on Server.
 
 ### Exact identity and storage access
 
@@ -1095,9 +991,7 @@ The verified small FLAC metadata reader is retained. Public Java libraries handl
 
 These are pinned compatible versions tested here, not a claim that every pin is newest. Lint's
 dependency-update advisories remain visible for upkeep. No native ABI, NDK, SDK change or audio
-playback engine is introduced. Debug Server grew from 500,677 to 3,467,650 bytes (0.48 → 3.31 MiB);
-The format checkpoint's Phone was 5,546,223 bytes; the Phone-only presentation debug APK is
-5,555,396 bytes. Both APKs contain no native library entries. Server carries full licenses,
+playback engine is introduced. Server carries full licenses,
 notices and source links as assets. Apache-2.0 libraries, unchanged MPL-1.1 charset detector,
 EPL-2.0 AspectJ runtime and MIT SLF4J no-op provider are listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). No library source is modified.
@@ -1204,7 +1098,7 @@ Server callers for the same read wait independently, and cancellation of the las
 the worker for the live request. A track change also removes obsolete queued jobs.
 
 The eight-entry memory LRU is keyed by stable Server ID and underlying trackRealId. It keeps ready
-audio through brief reconnects, screen-off, rebind, temporary empty state and repeat Queue
+lyrics through brief reconnects, screen-off, rebind, temporary empty state and repeat Queue
 occurrences. Revisit TTL is five minutes. Forget, Server change or access-version change clears
 text. Closing the panel or host leaves the prefetch owner active. No text is written to disk. Mode is
 one private lyrics_presentation boolean; identity-checked manual offset/follow state lives in
@@ -1218,12 +1112,8 @@ beyond-duration/24-hour or unknown-duration values, and requires exact displayed
 occurrence/settings identity plus a live connection. Scroll is not tap; untimed rows do not seek.
 No Play command is sent from a paused row tap. Highlighting uses the single receipt-time
 PlaybackUiSnapshot anchor and existing visible Player updates, never an independent clock or REST
-polling. Accuracy remains limited by second-granularity anchors, not word karaoke. New typography,
-real formats/encodings, lifecycle and row-seek checks remain manual; STATUS.md distinguishes
-automated fixture coverage from confirmed device evidence. The 2026-11-05 Phone-only presentation
-follow-up implements the brighter phrase, plain-text notice, hidden scrollbars, lower controls,
-toggle morph and vertical Queue motion. Its compact-screen, animation, Back and Queue-return
-device matrix remains explicitly unconfirmed; the general earlier confirmation does not close it.
+polling. Poweramp reports whole seconds. The precision of highlighted words also depends on the
+file's timestamps and delivery latency. See [device checks](STATUS.md#device-checks).
 
 ## Security model
 
@@ -1264,10 +1154,6 @@ Exact automation, artifacts, device coverage, and remaining product limitations 
 
 ## Roadmap
 
-Future work is maintained in [`ROADMAP.md`](ROADMAP.md). The unreleased Compose branch has replaced
-the Player tab with mini-to-full expansion and reads local LRC/ID3/FLAC/MP4/Ogg through the approved
-Server-side read-only folder grant. Timing, contrast and read recovery are maintainer-confirmed in
-ordinary use. The gesture, metadata and lyrics refinements await physical UI verification with
-the broader format/device matrix. Exact Album/Artist links from arbitrary tracks remain a separate
-future capability. Published Phone `0.8.0` still has its original four-tab behavior. Repeat controls
-and a Poweramp-owned sleep timer have lower priority.
+See [ROADMAP.md](ROADMAP.md) for exact Album/Artist navigation, additional Queue operations
+and deferred features. [STATUS.md](STATUS.md) tracks the current candidate separately from
+published versions and previous device checks.

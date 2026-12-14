@@ -2,13 +2,13 @@
 
 The complete migration is `de8e0b0` on `codex/phone-ui-redesign`, based on `ce22d59`. The branch retains
 the enhanced-lyrics checkpoint `72c18d5` and first Compose slice `2f25a89`. The installed
-application ID, private preferences, request formats, services and release version numbers are
-retained.
+application ID, private preferences, services and existing request formats are retained.
+The migration ships with Phone `0.9.0` and Server `0.12.0` adds the local lyrics route.
 
 ## Gesture and lyrics corrections — 2026-12-11
 
 The maintainer confirmed the `f4e3d68` interactions outside the five issues recorded at `ac61290`.
-The follow-up changes only Phone presentation.
+The follow-up in `b8244b3` changes only Phone presentation.
 
 | Report | Implementation |
 | --- | --- |
@@ -24,7 +24,7 @@ Source inspection found that the old positioning coroutine could read the retain
 similar to intentional manual-reading focus, which has a Current line control. JVM checks
 exercise successive viewport attachments at a fixed paused line and separately confirm the
 manual-reading bypass. The underlying device rendering failure and any Android layer reuse
-defect remain unconfirmed. See [STATUS.md](../STATUS.md#gesture-and-lyrics-corrections--unreleased-2026-12-11).
+defect remain unconfirmed. See [STATUS.md](../STATUS.md#device-checks).
 
 ## Player gestures and reading — 2026-12-10
 
