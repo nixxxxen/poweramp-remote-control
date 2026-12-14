@@ -55,8 +55,37 @@ Run `shasum -a 256 -c SHA256SUMS.txt` inside the bundle. Keep the notes in
    If a build input changes, commit the fix and prepare a fresh pair. Keep the old bundle separate.
 2. Integrate the release branch into `main` preserving the source commit. Prefer fast-forward
    when possible. Push after approval. Keep the embedded revision reachable from `main`.
-3. Place `server-v0.12.0_phone-v0.9.0` at the commit printed by the script and recorded in
-   both APKs under `META-INF/version-control-info.textproto`. Later documentation and screenshot
-   commits can follow it on `main`.
-4. Create a draft GitHub Release from that tag. Use the notes and six files above. Verify the
-   downloads and publish after review. Update STATUS and ROADMAP once publication is confirmed.
+3. Create the draft as described below. Inspect the assets and text, then click **Publish
+   release** on GitHub. Update STATUS and ROADMAP after publication.
+
+## Upload a GitHub draft
+
+On macOS, double-click [GitHub Release.command](scripts/GitHub%20Release.command) in Finder.
+Install [GitHub CLI](https://cli.github.com/) with `brew install gh` once if needed.
+The launcher offers a browser sign-in if GitHub CLI has no active account. Use an account with
+release access to `nixxxxen/poweramp-remote-control`. Choose the signed bundle folder and edit
+the proposed title. **Загрузить черновик** starts the upload and opens the verified draft.
+Cancelling either dialog leaves GitHub unchanged.
+
+The command-line equivalent from the repository root is:
+
+```sh
+python3 scripts/draft_release.py outputs/release-0.12.0_phone-0.9.0 \
+  --title "Poweramp Remote 0.12.0 / 0.9.0 — New Player & Local Lyrics" --open
+```
+
+Add `--dry-run` for offline checks. The command uses the current [RELEASE_NOTES.md](RELEASE_NOTES.md)
+as the body and requires both APK filenames in it. It snapshots just the six release files,
+verifies the APKs and licenses, derives the tag from the versions, and reads the commit from
+the APKs. If one app is reused, the later commit must contain both versions. The commit must
+already be reachable from GitHub's `main`.
+
+For this pair the draft requests `server-v0.12.0_phone-v0.9.0` at `e0290fa`. No manual tag
+or separate tag push is needed. A conflicting remote tag stops the upload. The script uses
+[gh release create](https://cli.github.com/manual/gh_release_create) with `--draft` and an
+explicit target. It never pushes branches or publishes.
+
+After a connection failure, rerun with the same folder, title and notes. The script checks
+the existing draft and uploads only missing files. It checks all six GitHub asset digests
+against local SHA-256 values. If an asset is incomplete or different, inspect the draft on
+GitHub before retrying. No assets are deleted or overwritten. Published releases are left alone.

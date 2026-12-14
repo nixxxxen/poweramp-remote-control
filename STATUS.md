@@ -36,6 +36,15 @@ The local bundle is `outputs/release-0.12.0_phone-0.9.0/`.
   match the repository. Server also embeds the notices and license files. No device install
   or publication was performed during preparation.
 
+## Draft release tooling
+
+The [macOS launcher and CLI](RELEASING.md#upload-a-github-draft) prepare a GitHub draft
+from an existing signed folder. Offline validation of the current pair selected `e0290fa`
+and six assets. Five mocked tests passed for draft creation, retry, conflict handling,
+target checks and digest verification. Both AppleScript dialogs compiled and the shell
+syntax passed. GitHub sign-in, a live upload and the interactive UI remain untested.
+This tooling does not change the APKs or their tag target.
+
 ## Device checks
 
 Earlier builds confirmed basic LRC and embedded FLAC on the R4, readable artwork-derived
