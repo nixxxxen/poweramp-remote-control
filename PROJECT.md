@@ -990,9 +990,9 @@ The verified small FLAC metadata reader is retained. Public Java libraries handl
   models. Unicode and embedded strings still use strict CharsetDecoder.
 
 These are pinned compatible versions tested here, not a claim that every pin is newest. Lint's
-dependency-update advisories remain visible for upkeep. No native ABI, NDK, SDK change or audio
-playback engine is introduced. Server carries full licenses,
-notices and source links as assets. Apache-2.0 libraries, unchanged MPL-1.1 charset detector,
+dependency-update advisories remain visible for upkeep. The Server lyrics readers require no native code or
+new playback engine. The Phone UI separately packages AndroidX Graphics Path for arm64-v8a,
+armeabi-v7a, x86 and x86_64. Server carries licenses, notices and source links as assets. Apache-2.0 libraries, unchanged MPL-1.1 charset detector,
 EPL-2.0 AspectJ runtime and MIT SLF4J no-op provider are listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). No library source is modified.
 

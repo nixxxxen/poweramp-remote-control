@@ -5,11 +5,36 @@
 Server `0.12.0` (15) and Phone `0.9.0` (18) share backward-compatible API `v1`.
 Both APKs change. Server reads local lyrics and supplies playback timing. Phone uses
 a Compose interface, an expandable player, a Queue sheet and synchronized lyrics.
-The tag is `server-v0.12.0_phone-v0.9.0`. Publication and final device verification are pending.
+Final device verification and publication are pending.
 
 - [Release procedure](RELEASING.md) · [Release text](RELEASE_NOTES.md)
 - [Architecture](PROJECT.md) · [Format support](PROJECT.md#formats-encodings-and-evidence)
 - [Phone behavior and parity](docs/compose-ui.md) · [Planned work](ROADMAP.md)
+
+## Signed build · 2026-12-14
+
+Use tag `server-v0.12.0_phone-v0.9.0` at `e0290fab3475b359978c827259dbba24c529d3b8`.
+Both release APKs embed that revision. The later verification record only updates documentation.
+The local bundle is `outputs/release-0.12.0_phone-0.9.0/`.
+
+| APK | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Server 0.12.0 | 3,023,351 | `e152ab471fc7fbf5bd8b25ab7de5d185392157a3d7b234e9b3d8d65e89600019` |
+| Phone 0.9.0 | 10,248,489 | `5f6867d9f9957b26d2d920c6071b53bdf8be54801c947a348dc479492aedd815` |
+
+- `python3 scripts/prepare_release.py` completed a clean wrapper build with JDK 21, SDK 36
+  and Build Tools 36.0.0. Gradle ran 218 tasks and reported three up to date.
+- Debug and release each passed Server 179/179 (33 suites) and Phone 286/286 (57 suites).
+  All 930 executions passed without errors, failures or skips.
+- Lint passed for both variants. Each variant reported six version warnings per app and one
+  additional Phone KTX hint. Build output also flagged SDK XML compatibility, Gradle and
+  `getAllNetworks()` deprecations, and unstripped AndroidX Graphics Path binaries.
+- Both variants passed ID, version, minimum SDK 26, target/compile SDK 36, foreground service,
+  signature and 16 KiB ZIP alignment checks. Both release APKs passed v2 verification with the
+  previous public certificate. The requested permission sets match the preceding release.
+- Both final APK checksums passed. The two notice files and all four entries in `licenses.zip`
+  match the repository. Server also embeds the notices and license files. No device install
+  or publication was performed during preparation.
 
 ## Device checks
 

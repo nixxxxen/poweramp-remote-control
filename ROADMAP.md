@@ -139,6 +139,7 @@ remain recoverable and user-visible.
   Animate the return to the current line after manual scrolling and keep the active row sharp.
 - [x] Implement the five follow-up fixes for paused blur, return scrolling, cover dismissal,
   the Current line control and live mini-player title motion. See [UI details](docs/compose-ui.md).
+- [x] Build and verify both signed APKs from `e0290fa` and package the checksums and licenses.
 - [ ] Verify in-place updates and final device behavior using the [candidate checklist](STATUS.md#device-checks).
 - [ ] Publish the signed pair after verification.
 
